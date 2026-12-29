@@ -382,14 +382,12 @@
     const old = previousHUD;
     const magnet = Math.round(h.magnetTimer * 100 / (h.magnetDuration || 1));
     const boost = Math.round((h.boostTimer || 0) * 100 / (h.boostDuration || 1));
-    const bossPct = typeof h.bossHpPct === "number" ? h.bossHpPct : 100;
     if (old && h.mode === old.mode && h.bossPhase === old.bossPhase &&
         h.collection === old.collection && h.hearts === old.hearts && h.formation === old.formation &&
         h.collectionRevision === old.collectionRevision && h.hasBubbleShield === old.hasBubbleShield &&
         h.tutHint === old.tutHint && h.tutBanner === old.tutBanner && h.swapBanner === old.swapBanner &&
         h.victoryStory === old.victoryStory && h.victoryCollected === old.victoryCollected &&
-        h.hasCheckpoint === old.hasCheckpoint && h.bossName === old.bossName &&
-        bossPct === old.bossPct && !$("debug-panel").open) {
+        h.hasCheckpoint === old.hasCheckpoint && !$("debug-panel").open) {
       if (magnet !== old.magnet) {
         $("buff-magnet").classList.toggle("hidden", !magnet);
         $("buff-magnet-fill").style.width = magnet + "%";
@@ -405,7 +403,6 @@
     previousHUD = h;
     h.magnet = magnet;
     h.boost = boost;
-    h.bossPct = bossPct;
     const heartKey = h.hearts + "/" + h.maxHearts;
     if (heartKey !== lastHearts) {
       lastHearts = heartKey;
@@ -439,17 +436,7 @@
     if (fresh || old.collectionRevision !== h.collectionRevision) {
       updateCollection(h.collection, fresh);
     }
-    $("hud-center-box").classList.toggle("hidden", h.victoryWalk);
     $("hud-collection").classList.toggle("hidden", h.victoryWalk);
-    $("hud-boss-bar").classList.toggle("hidden", h.mode === "tutorial" || h.victoryWalk);
-    if (h.mode !== "tutorial" && !h.victoryWalk) {
-      $("hud-boss-name").textContent = h.bossName || "墨团怪";
-      $("hud-boss-fill").style.width = `${Math.max(0, Math.min(100, bossPct))}%`;
-      $("hud-boss-fill").style.background = h.bossPhase === 3
-        ? "linear-gradient(90deg,#c77dff,#9333ea)"
-        : (h.bossColor ? `linear-gradient(90deg,#ffae42,${h.bossColor})` : "linear-gradient(90deg,#ff7a3d,#e95530)");
-      $("hud-boss-pct").textContent = `${bossPct}%`;
-    }
 
     // Buff pills
     const magOn = magnet > 0;

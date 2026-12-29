@@ -839,57 +839,78 @@
       return top[Math.floor(Math.random() * top.length)].idx;
     }
 
+    hasNearbyPickup(x, minGap = 92) {
+      for (const obj of [...this.items, ...this.heals, ...this.powerups]) {
+        if (!obj.collected && Math.abs(obj.x - x) < minGap) return true;
+      }
+      return false;
+    }
+
     spawnRandomWave() {
       const spawnBaseX = this.viewportW / this.cameraScale + 120;
+      const boosting = this.boostTimer > 0;
+      const spacing = boosting ? 1.42 : 1.0;
+      const minGap = boosting ? 115 : 86;
       // Shuffle in groups so a lucky streak cannot turn half a course into
       // dense clusters of free pickups, or leave only high obstacles.
       if (!this.patterns.length) this.patterns = [0, 1, 2, 3, 4];
       const pattern = this.patterns.splice(Math.floor(Math.random() * this.patterns.length), 1)[0];
+      let spawnedCount = 0;
       const makeItem = (offsetX, laneY) => {
+        if (boosting && spawnedCount >= 2) return;
+        let x = spawnBaseX + offsetX * spacing;
+        if (this.hasNearbyPickup(x, minGap)) {
+          x += 105;
+          if (this.hasNearbyPickup(x, minGap)) return;
+        }
         const segIdx = this.pickNextSegmentIndex();
-        this.items.push({ uid: this.nextEntityId++, segIdx, seg: this.bossSegments[segIdx], x: spawnBaseX + offsetX, y: laneY, collected: false });
+        this.items.push({ uid: this.nextEntityId++, segIdx, seg: this.bossSegments[segIdx], x, y: laneY, collected: false });
+        spawnedCount++;
       };
 
       if (!this.relay) {
-        // Brisk solo pacing: 2-3 collectible props per wave with fair box placement.
+        // Brisk solo pacing: 2-3 collectible props per wave (capped & wider during boost so nothing clumps).
         if (pattern === 0) {
-          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
+          if (!boosting) this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
           makeItem(0, 78); makeItem(96, 86);
         } else if (pattern === 1) {
-          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
+          if (!boosting) this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
           makeItem(-22, 82); makeItem(108, 38);
         } else if (pattern === 2) {
           makeItem(0, 38); makeItem(86, 84); makeItem(172, 42);
         } else if (pattern === 3) {
           makeItem(0, 34); makeItem(92, 34);
-          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 195, variant: "box", hit: false });
+          if (!boosting) this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 195 * spacing, variant: "box", hit: false });
           makeItem(195, 86);
         } else {
           makeItem(0, 56); makeItem(92, 92);
-          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 195, variant: "box", hit: false });
+          if (!boosting) this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 195 * spacing, variant: "box", hit: false });
         }
       } else if (pattern === 0) {
-        this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
-        makeItem(-35, 76); makeItem(35, 90);
+        if (!boosting) this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
+        makeItem(-35, 76); makeItem(55, 90);
       } else if (pattern === 1) {
-        this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
-        this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 165, variant: "box", hit: false });
+        if (!boosting) {
+          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
+          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 165 * spacing, variant: "box", hit: false });
+        }
         makeItem(0, 88); makeItem(165, 86);
       } else if (pattern === 2) {
         makeItem(0, 34); makeItem(82, 82); makeItem(164, 42);
       } else if (pattern === 3) {
-        this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
+        if (!boosting) this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
         makeItem(96, 28); makeItem(176, 28);
       } else {
         makeItem(0, 92); makeItem(0, 26);
-        this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 135, variant: "box", hit: false });
+        if (!boosting) this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 135 * spacing, variant: "box", hit: false });
         makeItem(135, 88);
       }
 
       const wMin = this.tier.waveMin || 2.2;
       const wMax = this.tier.waveMax || 3.2;
       const phaseMult = this.bossPhase === 3 ? 0.8 : this.bossPhase === 2 ? 0.9 : 1.0;
-      this.nextWaveTimer = this.rand(wMin, wMax) * phaseMult * (this.relay ? this.tier.relayWaveScale : 1);
+      const boostWaveMult = boosting ? 1.35 : 1.0;
+      this.nextWaveTimer = this.rand(wMin, wMax) * phaseMult * boostWaveMult * (this.relay ? this.tier.relayWaveScale : 1);
     }
 
     evalAttackPos(a, progress) {
@@ -1060,8 +1081,8 @@
           if (r > 0.3) this.dashWindTimer = Math.max(this.dashWindTimer, 0.25);
         }
       } else {
-        const targetMult = this.boostTimer > 0 ? 1.55 : this.padBoostTimer > 0 ? 1.32 : 1.0;
-        const rate = (this.boostTimer > 0 || this.padBoostTimer > 0) ? 8 : 6;
+        const targetMult = this.boostTimer > 0 ? 1.28 : this.padBoostTimer > 0 ? 1.18 : 1.0;
+        const rate = (this.boostTimer > 0 || this.padBoostTimer > 0) ? 7 : 6;
         this.speedMult += (targetMult - this.speedMult) * Math.min(1, dt * rate);
         this.stumbleTilt *= Math.max(0, 1 - dt * 10);
       }
@@ -1069,7 +1090,7 @@
       const curSpeed = baseSpeed * this.speedMult;
       this.distance += curSpeed * dt;
 
-      // Boost countdown + safe exit grace + afterimage trail
+      // Boost countdown + safe exit grace + soft afterimage trail
       if (this.padBoostTimer > 0) this.padBoostTimer = Math.max(0, this.padBoostTimer - dt);
       if (this.portalRingTimer > 0) this.portalRingTimer = Math.max(0, this.portalRingTimer - dt);
       if (this.bossHitRingTimer > 0) this.bossHitRingTimer = Math.max(0, this.bossHitRingTimer - dt);
@@ -1077,8 +1098,8 @@
         this.boostTimer = Math.max(0, this.boostTimer - dt);
         this.boostTrailTick -= dt;
         if (this.boostTrailTick <= 0 && !this.reducedMotion) {
-          this.boostTrailTick = 0.04;
-          this.boostTrail.push({ x: this.playerScreenX, y: this.groundScreenY - this.playerY * this.cameraScale, life: 0.24 });
+          this.boostTrailTick = 0.075;
+          this.boostTrail.push({ x: this.playerScreenX, y: this.groundScreenY - this.playerY * this.cameraScale, life: 0.20 });
         }
         if (this.boostTimer === 0) {
           this.invincible = Math.max(this.invincible, 0.55);
@@ -1292,14 +1313,17 @@
             this.stumbleTilt = 0;
             this.dashWindTimer = Math.max(this.dashWindTimer, this.boostTimer);
             this.stats.boostsUsed = (this.stats.boostsUsed || 0) + 1;
-            this.addFloatText(this.playerScreenX, this.groundScreenY - 102, "⚡ 极速冲刺！", "#FFE866", 24);
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 102, "⚡ 极速冲刺！", "#FFE866", 19);
             if (window.GameAudio && window.GameAudio.boost) window.GameAudio.boost();
-            this.spawnParticles(this.playerScreenX, this.groundScreenY - 40, "#FFD454", 18, "star");
-            this.shockwaves.push({ x: this.playerScreenX, y: this.groundScreenY - 36 * this.cameraScale, r: 16, life: 0.42, maxLife: 0.42, color: "#69E0F7", speed: 260 });
-            // Rewarding 3-item golden burst arc right ahead of the runner (Ref 3)
-            for (const [ox, oy] of [[260, 56], [330, 82], [400, 56]]) {
-              const segIdx = this.pickNextSegmentIndex();
-              this.items.push({ uid: this.nextEntityId++, segIdx, seg: this.bossSegments[segIdx], x: ox, y: oy, collected: false });
+            this.spawnParticles(this.playerScreenX, this.groundScreenY - 40, "#FFD454", 12, "star");
+            this.shockwaves.push({ x: this.playerScreenX, y: this.groundScreenY - 36 * this.cameraScale, r: 16, life: 0.36, maxLife: 0.36, color: "#69E0F7", speed: 220 });
+            // Push incoming wave back & add at most 2 cleanly spaced reward items (no piling!)
+            this.nextWaveTimer = Math.max(this.nextWaveTimer, 1.35);
+            for (const [ox, oy] of [[360, 58], [530, 58]]) {
+              if (!this.hasNearbyPickup(ox, 130)) {
+                const segIdx = this.pickNextSegmentIndex();
+                this.items.push({ uid: this.nextEntityId++, segIdx, seg: this.bossSegments[segIdx], x: ox, y: oy, collected: false });
+              }
             }
           } else {
             this.hasBubbleShield = true;
@@ -1416,16 +1440,16 @@
         }
       }
 
-      // 2b. Ground speed-boost chevron pads (Ref 2 天天酷跑 style!)
+      // 2b. Ground speed-boost chevron pads (smooth 1.18x burst for 1.4s)
       for (const sp of this.speedPads) {
         if (sp.used) continue;
         if (this.onGround && Math.abs(sp.x) < 74) {
           sp.used = true;
-          this.padBoostTimer = Math.max(this.padBoostTimer, 1.6);
-          this.dashWindTimer = Math.max(this.dashWindTimer, 1.6);
-          this.addFloatText(this.playerScreenX, this.groundScreenY - 92, "加速带!", "#FFE866", 19);
+          this.padBoostTimer = Math.max(this.padBoostTimer, 1.4);
+          this.dashWindTimer = Math.max(this.dashWindTimer, 1.4);
+          this.addFloatText(this.playerScreenX, this.groundScreenY - 92, "加速带!", "#FFE866", 16);
           if (window.GameAudio && window.GameAudio.boost) window.GameAudio.boost();
-          this.spawnParticles(this.playerScreenX, this.groundScreenY - 12, "#FFE866", 10, "star");
+          this.spawnParticles(this.playerScreenX, this.groundScreenY - 12, "#FFE866", 8, "star");
         }
       }
 
@@ -1491,37 +1515,52 @@
 
       this.nextHealTimer -= dt;
       if (this.nextHealTimer <= 0) {
-        const bx = this.viewportW / this.cameraScale + 90;
-        this.heals.push({ uid: this.nextEntityId++, x: bx, y: Math.random() < 0.5 ? 42 : 76, collected: false });
-        this.nextHealTimer = this.rand(this.tier.healMin || 12, this.tier.healMax || 18);
+        if (this.boostTimer > 0) this.nextHealTimer = 0.85;
+        else {
+          const bx = this.viewportW / this.cameraScale + 90;
+          this.heals.push({ uid: this.nextEntityId++, x: bx, y: Math.random() < 0.5 ? 42 : 76, collected: false });
+          this.nextHealTimer = this.rand(this.tier.healMin || 12, this.tier.healMax || 18);
+        }
       }
 
       this.nextMagnetTimer -= dt;
       if (this.nextMagnetTimer <= 0) {
-        const bx = this.viewportW / this.cameraScale + 120;
-        this.powerups.push({ uid: this.nextEntityId++, type: "magnet", x: bx, y: 60, collected: false });
-        this.nextMagnetTimer = this.rand(this.tier.magnetMin || 20, this.tier.magnetMax || 26);
+        if (this.boostTimer > 0) this.nextMagnetTimer = 0.85;
+        else {
+          const bx = this.viewportW / this.cameraScale + 120;
+          this.powerups.push({ uid: this.nextEntityId++, type: "magnet", x: bx, y: 60, collected: false });
+          this.nextMagnetTimer = this.rand(this.tier.magnetMin || 20, this.tier.magnetMax || 26);
+        }
       }
 
       this.nextBoostTimer -= dt;
       if (this.nextBoostTimer <= 0) {
-        const bx = this.viewportW / this.cameraScale + 130;
-        this.powerups.push({ uid: this.nextEntityId++, type: "boost", x: bx, y: 58, collected: false });
-        this.nextBoostTimer = this.rand(this.tier.boostMin || 12, this.tier.boostMax || 18);
+        if (this.boostTimer > 0) this.nextBoostTimer = 0.85;
+        else {
+          const bx = this.viewportW / this.cameraScale + 130;
+          this.powerups.push({ uid: this.nextEntityId++, type: "boost", x: bx, y: 58, collected: false });
+          this.nextBoostTimer = this.rand(this.tier.boostMin || 12, this.tier.boostMax || 18);
+        }
       }
 
       this.nextPadTimer -= dt;
       if (this.nextPadTimer <= 0) {
-        const bx = this.viewportW / this.cameraScale + 160;
-        this.speedPads.push({ uid: this.nextEntityId++, x: bx, w: 148, used: false });
-        this.nextPadTimer = this.rand(10, 13);
+        if (this.boostTimer > 0) this.nextPadTimer = 0.85;
+        else {
+          const bx = this.viewportW / this.cameraScale + 160;
+          this.speedPads.push({ uid: this.nextEntityId++, x: bx, w: 148, used: false });
+          this.nextPadTimer = this.rand(10, 13);
+        }
       }
 
       this.nextShieldTimer -= dt;
       if (this.nextShieldTimer <= 0) {
-        const bx = this.viewportW / this.cameraScale + 140;
-        this.powerups.push({ uid: this.nextEntityId++, type: "shield", x: bx, y: 54, collected: false });
-        this.nextShieldTimer = this.rand(this.tier.shieldMin || 26, this.tier.shieldMax || 34);
+        if (this.boostTimer > 0) this.nextShieldTimer = 0.85;
+        else {
+          const bx = this.viewportW / this.cameraScale + 140;
+          this.powerups.push({ uid: this.nextEntityId++, type: "shield", x: bx, y: 54, collected: false });
+          this.nextShieldTimer = this.rand(this.tier.shieldMin || 26, this.tier.shieldMax || 34);
+        }
       }
 
       if (this.bossPhase >= 2) {
@@ -1542,7 +1581,7 @@
         this.groundScreenY - it.y * this.cameraScale - 22,
         boosted ? `⚡ +${it.seg.shortName} ×2` : `+${it.seg.shortName}`,
         boosted ? "#69E0F7" : "#FFD454",
-        boosted ? 17 : 15
+        boosted ? 14 : 15
       );
       const item = this.collection[it.segIdx];
       if (item.value < item.capacity) {
@@ -1818,9 +1857,6 @@
         hearts: this.hearts,
         maxHearts: this.maxHearts,
         bossPhase: this.bossPhase,
-        bossName: this.boss ? this.boss.name : "墨团怪",
-        bossHpPct: this.boss ? Math.max(0, Math.min(100, Math.round(Math.max(0, this.bossHp - this.boss.floor) * 100 / Math.max(1, this.boss.max)))) : 100,
-        bossColor: this.boss ? this.boss.color : "#e95530",
         opponent: this.relay ? this.boss : null,
         lineupSize: this.lineup.length,
         formation: this.formation,
@@ -1882,20 +1918,20 @@
       drawWaterfront(ctx, w, h, gy, s, parallax, this.bossPhase, this.assets.quay);
       if (!this.reducedMotion) this.drawTide(ctx, w, h, gy, s);
 
-      // Luminous golden chevron speed-lane along runway deck while boosting (Ref 2 & Ref 5)
+      // Subtle golden chevron speed-lane along runway deck while boosting
       if ((this.boostTimer > 0 || this.padBoostTimer > 0) && !this.reducedMotion) {
         const laneY = gy + 4 * s;
-        const step = 76 * s;
-        const off = ((this.distance * s * 1.45) % step + step) % step;
+        const step = 88 * s;
+        const off = ((this.distance * s * 1.2) % step + step) % step;
         ctx.save();
-        ctx.strokeStyle = this.boostTimer > 0 ? "rgba(255, 236, 102, 0.88)" : "rgba(105, 224, 247, 0.78)";
-        ctx.lineWidth = 4.2 * s;
+        ctx.strokeStyle = this.boostTimer > 0 ? "rgba(255, 236, 102, 0.52)" : "rgba(105, 224, 247, 0.46)";
+        ctx.lineWidth = 2.8 * s;
         ctx.lineCap = "round"; ctx.lineJoin = "round";
         for (let cx = -off - step; cx < w + step; cx += step) {
           ctx.beginPath();
-          ctx.moveTo(cx - 8 * s, laneY - 7 * s);
-          ctx.lineTo(cx + 8 * s, laneY);
-          ctx.lineTo(cx - 8 * s, laneY + 7 * s);
+          ctx.moveTo(cx - 7 * s, laneY - 5.5 * s);
+          ctx.lineTo(cx + 6 * s, laneY);
+          ctx.lineTo(cx - 7 * s, laneY + 5.5 * s);
           ctx.stroke();
         }
         ctx.restore();
@@ -2007,19 +2043,27 @@
         }
       }
 
-      // Boost horizontal white & gold speed lines (Ref 3) + glowing ghost afterimages!
+      // Edge-band boost speed lines strictly in top sky / lower water edges (keeps middle action lane crystal clear!)
       if ((this.boostTimer > 0 || this.padBoostTimer > 0) && !this.reducedMotion) {
         ctx.save();
         ctx.lineCap = "round";
-        const lineCount = this.boostTimer > 0 ? 14 : 7;
+        const lineCount = this.boostTimer > 0 ? 6 : 4;
+        const skyMin = 28;
+        const skyMax = Math.max(skyMin + 24, gy * 0.30);
+        const lowMin = gy + 26 * s;
+        const lowMax = Math.max(lowMin + 20, h - 18);
         for (let i = 0; i < lineCount; i++) {
-          const ly = ((i * 71 + now * 96) % Math.max(200, h));
-          const lx = ((w - ((now * (this.boostTimer > 0 ? 1650 : 1200) + i * 240) % (w + 260))));
-          ctx.lineWidth = (i % 3 === 0 ? 3.4 : 2.2) * s;
-          ctx.strokeStyle = i % 3 === 0 ? "rgba(255, 255, 255, 0.72)"
-            : i % 3 === 1 ? "rgba(255, 232, 102, 0.58)"
-            : "rgba(105, 224, 247, 0.48)";
-          ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + (86 + (i % 3) * 42) * s, ly); ctx.stroke();
+          const inSky = i % 2 === 0;
+          const k = Math.floor(i / 2) / Math.max(1, Math.ceil(lineCount / 2) - 1);
+          const ly = inSky
+            ? skyMin + (skyMax - skyMin) * ((k + 0.18) % 1)
+            : lowMin + (lowMax - lowMin) * ((k + 0.25) % 1);
+          const lx = w - ((now * (this.boostTimer > 0 ? 980 : 760) + i * 290) % (w + 220));
+          ctx.lineWidth = (i % 3 === 0 ? 2.4 : 1.8) * s;
+          ctx.strokeStyle = i % 3 === 0 ? "rgba(255, 255, 255, 0.44)"
+            : i % 3 === 1 ? "rgba(255, 232, 102, 0.38)"
+            : "rgba(105, 224, 247, 0.36)";
+          ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + (64 + (i % 3) * 24) * s, ly); ctx.stroke();
         }
         ctx.restore();
       }
@@ -2042,13 +2086,13 @@
       }
       for (const tr of this.boostTrail) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, (tr.life / 0.24) * 0.4);
-        const gGrad = ctx.createRadialGradient(tr.x, tr.y - 34 * s, 4, tr.x, tr.y - 34 * s, 38 * s);
+        ctx.globalAlpha = Math.max(0, (tr.life / 0.20) * 0.22);
+        const gGrad = ctx.createRadialGradient(tr.x, tr.y - 34 * s, 3, tr.x, tr.y - 34 * s, 22 * s);
         gGrad.addColorStop(0, "#FFE866");
         gGrad.addColorStop(0.55, "#69E0F7");
         gGrad.addColorStop(1, "rgba(105,224,247,0)");
         ctx.fillStyle = gGrad;
-        ctx.beginPath(); ctx.arc(tr.x, tr.y - 34 * s, 38 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(tr.x, tr.y - 34 * s, 22 * s, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
 
@@ -2064,9 +2108,9 @@
         if (pl.trail.length > 1) {
           ctx.save();
           ctx.strokeStyle = pl.boosted ? "#69E0F7" : this.bossPhase === 3 ? "#E0AAFF" : "#FFD454";
-          ctx.lineWidth = (pl.boosted ? 9 : 6) * s;
+          ctx.lineWidth = (pl.boosted ? 6.5 : 5.5) * s;
           ctx.lineCap = "round";
-          ctx.globalAlpha = pl.boosted ? 0.9 : 0.78;
+          ctx.globalAlpha = pl.boosted ? 0.72 : 0.75;
           ctx.beginPath();
           pl.trail.forEach((pt, idx) => {
             if (idx === 0) ctx.moveTo(pt.x, pt.y);
