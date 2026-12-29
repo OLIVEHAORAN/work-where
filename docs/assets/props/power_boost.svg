@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="boltGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFBA1"/>
+      <stop offset="48%" stop-color="#FFD43B"/>
+      <stop offset="100%" stop-color="#FF7B1A"/>
+    </linearGradient>
+    <linearGradient id="wingCyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E6FCFF"/>
+      <stop offset="55%" stop-color="#69E0F7"/>
+      <stop offset="100%" stop-color="#0E98C4"/>
+    </linearGradient>
+    <linearGradient id="shoeCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF7E52"/>
+      <stop offset="100%" stop-color="#D93F1E"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft speed streaks behind -->
+  <path d="M10 48h24M6 68h28M14 88h22" stroke="#69E0F7" stroke-width="6" stroke-linecap="round" opacity="0.9"/>
+  <!-- Outer subtle white sticker border -->
+  <g stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <path d="M22 44 C12 24 38 14 54 32 L72 52 C60 60 44 62 22 44 Z"/>
+    <path d="M36 58 L62 48 L84 68 L106 72 C116 74 120 86 112 94 L106 98 L40 98 C28 98 26 86 30 74 Z"/>
+    <path d="M74 14 L52 54 L70 54 L58 88 L96 42 L76 42 Z"/>
+  </g>
+  <!-- Wing (cyan 2.5D feathered wing) -->
+  <path d="M22 44 C12 24 38 14 54 32 L72 52 C60 60 44 62 22 44 Z" fill="url(#wingCyan)" stroke="#15364A" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M26 42 C34 38 46 38 56 44" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+  <path d="M32 50 C42 47 52 48 60 52" fill="none" stroke="#0C6E91" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+  <!-- Turbo Sneaker body -->
+  <path d="M36 58 L62 48 L84 68 L106 72 C116 74 120 86 112 94 L106 98 L40 98 C28 98 26 86 30 74 Z" fill="url(#shoeCoral)" stroke="#15364A" stroke-width="5" stroke-linejoin="round"/>
+  <!-- White crisp sole + sheen -->
+  <path d="M30 88 H114 C114 96 108 100 100 100 H40 C32 100 28 94 30 88 Z" fill="#FFF8E6" stroke="#15364A" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M40 94 H102" stroke="#5BBFDC" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Shoe laces -->
+  <path d="M68 58 L78 64 M62 66 L72 72" stroke="#FFF4D6" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Hero Lightning Bolt -->
+  <path d="M74 14 L52 54 L70 54 L58 88 L96 42 L76 42 Z" fill="url(#boltGold)" stroke="#15364A" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M72 24 L61 46" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.85"/>
+  <!-- Sparkle stars -->
+  <path d="M108 26 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 z" fill="#FFE866" stroke="#15364A" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

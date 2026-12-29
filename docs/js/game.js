@@ -29,6 +29,7 @@
     bossHit: "assets/boss/hit.png",
     powerMagnet: "assets/props/power_magnet.png",
     powerShield: "assets/props/power_shield.png",
+    powerBoost: "assets/props/power_boost.svg",
   };
 
   // The team shares a single job budget. HP weight changes each encounter's
@@ -163,6 +164,7 @@
     getPhase3Ratio() { return (this.tier && this.tier.phase3Ratio) || 0.10; }
     getPhase3Damage() { return (this.tier && this.tier.phase3Damage) || 4; }
     getMagnetDuration() { return (this.tier && this.tier.magnetDuration) || 7.0; }
+    getBoostDuration() { return (this.tier && this.tier.boostDuration) || 4.5; }
 
     resetEntities() {
       this.time = 0;
@@ -184,6 +186,12 @@
       this.shake = 0;
 
       this.magnetTimer = 0;
+      this.boostTimer = 0;
+      this.padBoostTimer = 0;
+      this.portalRingTimer = 0;
+      this.bossHitRingTimer = 0;
+      this.boostTrail = [];
+      this.boostTrailTick = 0;
       this.hasBubbleShield = false;
 
       this.playerY = 0;
@@ -241,6 +249,8 @@
       this.nextAttackTimer = 7.2;
       this.nextHealTimer = 12;
       this.nextMagnetTimer = 13.0;
+      this.nextBoostTimer = 9.0;
+      this.nextPadTimer = 8.0;
       this.nextShieldTimer = 22.0;
 
       this.tutHint = "";
@@ -253,6 +263,7 @@
       this.attacks = [];
       this.heals = [];
       this.powerups = [];
+      this.speedPads = [];
       this.planes = [];
       this.floatTexts = [];
       this.particles = [];
@@ -519,7 +530,7 @@
       this.stumbleTimer = 0;
       this.speedMult = 1.0;
       this.playerY = 0; this.playerVy = 0; this.onGround = true;
-      this.items = []; this.obstacles = []; this.attacks = []; this.heals = []; this.powerups = []; this.planes = [];
+      this.items = []; this.obstacles = []; this.attacks = []; this.heals = []; this.powerups = []; this.speedPads = []; this.planes = [];
       this.pickupChain = 0; this.lastPickup = -10; this.fishAge = this.splashAge = 10;
       this.activeWarning = null; this.pendingDoubleAttack = null;
       this.killShotLocked = false; this.failReason = null;
@@ -536,7 +547,9 @@
       this.bossState = "float"; this.bossHitFlash = this.bossHideTimer = this.bossStateTimer = 0;
       this.bossKnockX = this.swapBannerTimer = this.entryTime = 0;
       this.magnetTimer = cp.magnet; this.hasBubbleShield = cp.shield;
+      this.boostTimer = 0; this.padBoostTimer = 0; this.portalRingTimer = 0; this.bossHitRingTimer = 0; this.boostTrail = [];
       this.nextMagnetTimer = cp.nextMagnet; this.nextShieldTimer = cp.nextShield;
+      this.nextBoostTimer = 8.0; this.nextPadTimer = 7.0;
       this.slideTimer = this.shake = this.hurtAnim = this.slideBuffer = this.jumpBuffer = 0;
       this.slidePending = this.slideHeld = this.jumpHeld = false;
       this.soundRings = []; this.magnetArcs = [];
@@ -838,16 +851,22 @@
       };
 
       if (!this.relay) {
-        // Keep the solo 360/480/600 budget and offer a choice of routes.
-        // Relay encounters below support denser strings of counterattacks.
-        if (pattern < 2) {
+        // Brisk solo pacing: 2-3 collectible props per wave with fair box placement.
+        if (pattern === 0) {
           this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
-          makeItem(0, pattern ? 88 : 76);
+          makeItem(0, 78); makeItem(96, 86);
+        } else if (pattern === 1) {
+          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
+          makeItem(-22, 82); makeItem(108, 38);
         } else if (pattern === 2) {
-          makeItem(0, 38); makeItem(122, 96);
+          makeItem(0, 38); makeItem(86, 84); makeItem(172, 42);
+        } else if (pattern === 3) {
+          makeItem(0, 34); makeItem(92, 34);
+          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 195, variant: "box", hit: false });
+          makeItem(195, 86);
         } else {
-          makeItem(0, pattern === 3 ? 34 : 56);
-          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 205, variant: "box", hit: false });
+          makeItem(0, 56); makeItem(92, 92);
+          this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX + 195, variant: "box", hit: false });
         }
       } else if (pattern === 0) {
         this.obstacles.push({ uid: this.nextEntityId++, x: spawnBaseX, variant: "box", hit: false });
@@ -1041,12 +1060,33 @@
           if (r > 0.3) this.dashWindTimer = Math.max(this.dashWindTimer, 0.25);
         }
       } else {
-        this.speedMult += (1.0 - this.speedMult) * Math.min(1, dt * 6);
+        const targetMult = this.boostTimer > 0 ? 1.55 : this.padBoostTimer > 0 ? 1.32 : 1.0;
+        const rate = (this.boostTimer > 0 || this.padBoostTimer > 0) ? 8 : 6;
+        this.speedMult += (targetMult - this.speedMult) * Math.min(1, dt * rate);
         this.stumbleTilt *= Math.max(0, 1 - dt * 10);
       }
 
       const curSpeed = baseSpeed * this.speedMult;
       this.distance += curSpeed * dt;
+
+      // Boost countdown + safe exit grace + afterimage trail
+      if (this.padBoostTimer > 0) this.padBoostTimer = Math.max(0, this.padBoostTimer - dt);
+      if (this.portalRingTimer > 0) this.portalRingTimer = Math.max(0, this.portalRingTimer - dt);
+      if (this.bossHitRingTimer > 0) this.bossHitRingTimer = Math.max(0, this.bossHitRingTimer - dt);
+      if (this.boostTimer > 0) {
+        this.boostTimer = Math.max(0, this.boostTimer - dt);
+        this.boostTrailTick -= dt;
+        if (this.boostTrailTick <= 0 && !this.reducedMotion) {
+          this.boostTrailTick = 0.04;
+          this.boostTrail.push({ x: this.playerScreenX, y: this.groundScreenY - this.playerY * this.cameraScale, life: 0.24 });
+        }
+        if (this.boostTimer === 0) {
+          this.invincible = Math.max(this.invincible, 0.55);
+          this.addFloatText(this.playerScreenX, this.groundScreenY - 92, "冲刺结束", "#8BD3BB", 14);
+        }
+      }
+      this.boostTrail.forEach((tr) => { tr.x -= curSpeed * this.cameraScale * dt * 0.65; tr.life -= dt; });
+      this.boostTrail = this.boostTrail.filter((tr) => tr.life > 0);
 
       // Elastic squash & stretch
       this.squashX += (1 - this.squashX) * Math.min(1, dt * 11);
@@ -1160,6 +1200,7 @@
       this.obstacles.forEach((ob) => { ob.x -= curSpeed * dt; });
       this.heals.forEach((h) => { h.x -= curSpeed * dt; });
       this.powerups.forEach((pw) => { pw.x -= curSpeed * dt; });
+      this.speedPads.forEach((sp) => { sp.x -= curSpeed * dt; });
       this.attacks.forEach((a) => {
         if (a.delay && a.delay > 0) {
           a.delay = Math.max(0, a.delay - dt);
@@ -1244,6 +1285,22 @@
             this.addFloatText(this.playerScreenX, this.groundScreenY - 96, "磁铁吸附！", "#5BBFDC", 17);
             if (window.GameAudio) window.GameAudio.magnet();
             this.spawnParticles(this.playerScreenX, this.groundScreenY - 40, "#5BBFDC", 14, "star");
+          } else if (pw.type === "boost") {
+            this.boostTimer = this.getBoostDuration();
+            this.portalRingTimer = 0.45;
+            this.stumbleTimer = 0;
+            this.stumbleTilt = 0;
+            this.dashWindTimer = Math.max(this.dashWindTimer, this.boostTimer);
+            this.stats.boostsUsed = (this.stats.boostsUsed || 0) + 1;
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 102, "⚡ 极速冲刺！", "#FFE866", 24);
+            if (window.GameAudio && window.GameAudio.boost) window.GameAudio.boost();
+            this.spawnParticles(this.playerScreenX, this.groundScreenY - 40, "#FFD454", 18, "star");
+            this.shockwaves.push({ x: this.playerScreenX, y: this.groundScreenY - 36 * this.cameraScale, r: 16, life: 0.42, maxLife: 0.42, color: "#69E0F7", speed: 260 });
+            // Rewarding 3-item golden burst arc right ahead of the runner (Ref 3)
+            for (const [ox, oy] of [[260, 56], [330, 82], [400, 56]]) {
+              const segIdx = this.pickNextSegmentIndex();
+              this.items.push({ uid: this.nextEntityId++, segIdx, seg: this.bossSegments[segIdx], x: ox, y: oy, collected: false });
+            }
           } else {
             this.hasBubbleShield = true;
             this.addFloatText(this.playerScreenX, this.groundScreenY - 96, "护盾泡泡！", "#8BD3BB", 17);
@@ -1298,6 +1355,13 @@
           if (a.resolved || (a.delay && a.delay > 0)) continue;
           const aLow = a.y - 13;
           const aHigh = a.y + 13;
+          if (this.boostTimer > 0 && Math.abs(a.x) < 28 && pBox.y2 >= aLow - 8 && pBox.y <= aHigh + 8) {
+            a.resolved = true;
+            this.addFloatText(this.playerScreenX + 20, this.groundScreenY - 76, "冲破!", "#69E0F7", 15);
+            this.spawnParticles(this.playerScreenX + a.x * this.cameraScale, this.groundScreenY - a.y * this.cameraScale, "#FFD454", 10, "star");
+            if (window.GameAudio && window.GameAudio.smash) window.GameAudio.smash();
+            continue;
+          }
           if (this.invincible <= 0 && Math.abs(a.x) < 18 && pBox.y2 >= aLow && pBox.y <= aHigh) {
             a.resolved = true;
             if (this.hasBubbleShield) {
@@ -1332,11 +1396,17 @@
       }
       if (this.mode === "failed") return;
 
-      // 6. Static obstacle stumble inertia (no heart loss)
+      // 6. Static obstacle stumble inertia (smashed away cleanly during boost!)
       for (const ob of this.obstacles) {
         if (ob.hit) continue;
         if (Math.abs(ob.x) < 24 && pBox.y < 32) {
           ob.hit = true;
+          if (this.boostTimer > 0) {
+            this.spawnParticles(this.playerScreenX + 12, this.groundScreenY - 12, "#FFD454", 10, "star");
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 76, "冲破!", "#69E0F7", 15);
+            if (window.GameAudio && window.GameAudio.smash) window.GameAudio.smash();
+            continue;
+          }
           this.stumbleTimer = STUMBLE_DUR;
           this.speedMult = 0.35;
           if (window.GameAudio) window.GameAudio.stumble();
@@ -1346,10 +1416,24 @@
         }
       }
 
+      // 2b. Ground speed-boost chevron pads (Ref 2 天天酷跑 style!)
+      for (const sp of this.speedPads) {
+        if (sp.used) continue;
+        if (this.onGround && Math.abs(sp.x) < 74) {
+          sp.used = true;
+          this.padBoostTimer = Math.max(this.padBoostTimer, 1.6);
+          this.dashWindTimer = Math.max(this.dashWindTimer, 1.6);
+          this.addFloatText(this.playerScreenX, this.groundScreenY - 92, "加速带!", "#FFE866", 19);
+          if (window.GameAudio && window.GameAudio.boost) window.GameAudio.boost();
+          this.spawnParticles(this.playerScreenX, this.groundScreenY - 12, "#FFE866", 10, "star");
+        }
+      }
+
       this.items = this.items.filter((it) => !it.collected && it.x > -240);
       this.obstacles = this.obstacles.filter((ob) => ob.x > -240);
       this.heals = this.heals.filter((h) => !h.collected && h.x > -240);
       this.powerups = this.powerups.filter((pw) => !pw.collected && pw.x > -240);
+      this.speedPads = this.speedPads.filter((sp) => sp.x > -300);
       this.attacks = this.attacks.filter((a) => !a.resolved && a.progress <= a.maxProgress);
 
       this.emitHUD();
@@ -1419,6 +1503,20 @@
         this.nextMagnetTimer = this.rand(this.tier.magnetMin || 20, this.tier.magnetMax || 26);
       }
 
+      this.nextBoostTimer -= dt;
+      if (this.nextBoostTimer <= 0) {
+        const bx = this.viewportW / this.cameraScale + 130;
+        this.powerups.push({ uid: this.nextEntityId++, type: "boost", x: bx, y: 58, collected: false });
+        this.nextBoostTimer = this.rand(this.tier.boostMin || 12, this.tier.boostMax || 18);
+      }
+
+      this.nextPadTimer -= dt;
+      if (this.nextPadTimer <= 0) {
+        const bx = this.viewportW / this.cameraScale + 160;
+        this.speedPads.push({ uid: this.nextEntityId++, x: bx, w: 148, used: false });
+        this.nextPadTimer = this.rand(10, 13);
+      }
+
       this.nextShieldTimer -= dt;
       if (this.nextShieldTimer <= 0) {
         const bx = this.viewportW / this.cameraScale + 140;
@@ -1437,19 +1535,29 @@
       this.throwAnim = 0.28;
       this.pickupChain = this.time - this.lastPickup < 1.65 ? this.pickupChain + 1 : 1;
       this.lastPickup = this.time;
-      this.addFloatText(this.playerScreenX, this.groundScreenY - it.y * this.cameraScale - 22, `+${it.seg.shortName}`, "#FFD454", 15);
+      const boosted = this.boostTimer > 0;
+      const gain = boosted ? 20 : 10;
+      this.addFloatText(
+        this.playerScreenX,
+        this.groundScreenY - it.y * this.cameraScale - 22,
+        boosted ? `⚡ +${it.seg.shortName} ×2` : `+${it.seg.shortName}`,
+        boosted ? "#69E0F7" : "#FFD454",
+        boosted ? 17 : 15
+      );
       const item = this.collection[it.segIdx];
       if (item.value < item.capacity) {
-        item.value = Math.min(item.capacity, item.value + 10);
+        item.value = Math.min(item.capacity, item.value + gain);
         this.collectionRevision++;
       }
-      this.spawnParticles(this.playerScreenX + 12, this.groundScreenY - it.y * this.cameraScale, it.seg.color, 8, "star");
+      this.spawnParticles(this.playerScreenX + 12, this.groundScreenY - it.y * this.cameraScale, boosted ? "#69E0F7" : it.seg.color, boosted ? 12 : 8, "star");
 
-      const dmg = !this.relay && this.bossPhase === 3 ? this.getPhase3Damage() : this.combat.normalDamage;
+      const baseDmg = !this.relay && this.bossPhase === 3 ? this.getPhase3Damage() : this.combat.normalDamage;
+      const dmg = boosted ? baseDmg * 2 : baseDmg;
       this.planes.push({
         t: 0,
         segIdx: it.segIdx,
         dmg,
+        boosted,
         startX: this.playerScreenX,
         startY: this.groundScreenY - (this.playerY + 44) * this.cameraScale,
         trail: [],
@@ -1463,6 +1571,7 @@
       this.bossState = "hit";
       this.bossStateTimer = 0.28;
       this.bossHitFlash = 0.1;
+      this.bossHitRingTimer = 0.36;
       this.bossKnockX = (this.formation === "swapped" ? -1 : 1) * 20 * this.cameraScale;
       if (!this.reducedMotion) this.shake = isPhase3 ? 0.16 : 0.28;
 
@@ -1529,7 +1638,7 @@
     triggerWin() {
       // Enter Boss retreat & 6-skill story loot collection walk!
       this.mode = "victory_walk";
-      this.swapBannerTimer = 0; this.magnetTimer = 0; this.hasBubbleShield = false;
+      this.swapBannerTimer = 0; this.magnetTimer = 0; this.boostTimer = 0; this.padBoostTimer = 0; this.portalRingTimer = 0; this.bossHitRingTimer = 0; this.boostTrail = []; this.hasBubbleShield = false;
       this.bossState = "disperse";
       this.bossPhase = 1; // restores sunny golden coastal sky!
       this.killShotLocked = false;
@@ -1541,6 +1650,7 @@
       this.attacks = [];
       this.heals = [];
       this.powerups = [];
+      this.speedPads = [];
       this.planes = [];
       this.soundRings = [];
       this.magnetArcs = [];
@@ -1708,6 +1818,9 @@
         hearts: this.hearts,
         maxHearts: this.maxHearts,
         bossPhase: this.bossPhase,
+        bossName: this.boss ? this.boss.name : "墨团怪",
+        bossHpPct: this.boss ? Math.max(0, Math.min(100, Math.round(Math.max(0, this.bossHp - this.boss.floor) * 100 / Math.max(1, this.boss.max)))) : 100,
+        bossColor: this.boss ? this.boss.color : "#e95530",
         opponent: this.relay ? this.boss : null,
         lineupSize: this.lineup.length,
         formation: this.formation,
@@ -1722,6 +1835,8 @@
         victoryTotal: this.victoryDrops.length || 6,
         magnetTimer: this.magnetTimer,
         magnetDuration: this.getMagnetDuration(),
+        boostTimer: this.boostTimer,
+        boostDuration: this.getBoostDuration(),
         hasBubbleShield: this.hasBubbleShield,
         hasCheckpoint: !!this.checkpoint,
       });
@@ -1766,6 +1881,52 @@
 
       drawWaterfront(ctx, w, h, gy, s, parallax, this.bossPhase, this.assets.quay);
       if (!this.reducedMotion) this.drawTide(ctx, w, h, gy, s);
+
+      // Luminous golden chevron speed-lane along runway deck while boosting (Ref 2 & Ref 5)
+      if ((this.boostTimer > 0 || this.padBoostTimer > 0) && !this.reducedMotion) {
+        const laneY = gy + 4 * s;
+        const step = 76 * s;
+        const off = ((this.distance * s * 1.45) % step + step) % step;
+        ctx.save();
+        ctx.strokeStyle = this.boostTimer > 0 ? "rgba(255, 236, 102, 0.88)" : "rgba(105, 224, 247, 0.78)";
+        ctx.lineWidth = 4.2 * s;
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        for (let cx = -off - step; cx < w + step; cx += step) {
+          ctx.beginPath();
+          ctx.moveTo(cx - 8 * s, laneY - 7 * s);
+          ctx.lineTo(cx + 8 * s, laneY);
+          ctx.lineTo(cx - 8 * s, laneY + 7 * s);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Ground speed-boost chevron pads (Ref 2 天天酷跑 style!)
+      for (const sp of this.speedPads) {
+        const sx = px + sp.x * s;
+        const pw = (sp.w || 148) * s;
+        ctx.save();
+        ctx.fillStyle = sp.used ? "rgba(18, 92, 114, 0.55)" : "rgba(28, 62, 104, 0.84)";
+        ctx.strokeStyle = "#FFF6D6";
+        ctx.lineWidth = 2.2 * s;
+        ctx.beginPath();
+        ctx.roundRect(sx - pw / 2, gy - 8 * s, pw, 18 * s, 6 * s);
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = sp.used ? "#8BD3BB" : "#FFD454";
+        ctx.lineWidth = 3.5 * s;
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        const pulse = (Math.sin(now * 10) + 1) * 0.5;
+        ctx.globalAlpha = sp.used ? 0.5 : (0.72 + pulse * 0.28);
+        for (let i = 0; i < 4; i++) {
+          const cx = sx - pw * 0.36 + i * pw * 0.24;
+          ctx.beginPath();
+          ctx.moveTo(cx - 6 * s, gy - 4 * s);
+          ctx.lineTo(cx + 6 * s, gy + 1 * s);
+          ctx.lineTo(cx - 6 * s, gy + 6 * s);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // Slide skid marks on the 2.5D runway deck
       for (const mk of this.skidMarks) {
@@ -1846,6 +2007,51 @@
         }
       }
 
+      // Boost horizontal white & gold speed lines (Ref 3) + glowing ghost afterimages!
+      if ((this.boostTimer > 0 || this.padBoostTimer > 0) && !this.reducedMotion) {
+        ctx.save();
+        ctx.lineCap = "round";
+        const lineCount = this.boostTimer > 0 ? 14 : 7;
+        for (let i = 0; i < lineCount; i++) {
+          const ly = ((i * 71 + now * 96) % Math.max(200, h));
+          const lx = ((w - ((now * (this.boostTimer > 0 ? 1650 : 1200) + i * 240) % (w + 260))));
+          ctx.lineWidth = (i % 3 === 0 ? 3.4 : 2.2) * s;
+          ctx.strokeStyle = i % 3 === 0 ? "rgba(255, 255, 255, 0.72)"
+            : i % 3 === 1 ? "rgba(255, 232, 102, 0.58)"
+            : "rgba(105, 224, 247, 0.48)";
+          ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + (86 + (i % 3) * 42) * s, ly); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // Rainbow / cyan-gold boost portal ring expanding around Xiaoman on pickup (Ref 2)
+      if (this.portalRingTimer > 0 && !this.reducedMotion) {
+        const pf = 1 - this.portalRingTimer / 0.45;
+        ctx.save();
+        ctx.translate(px, gy - (this.playerY + 42) * s);
+        ctx.globalAlpha = Math.max(0, 1 - pf);
+        const rx = (18 + pf * 32) * s;
+        const ry = (54 + pf * 48) * s;
+        const pg = ctx.createLinearGradient(-rx, -ry, rx, ry);
+        pg.addColorStop(0, "#FFE866");
+        pg.addColorStop(0.5, "#69E0F7");
+        pg.addColorStop(1, "#FF6B6B");
+        ctx.strokeStyle = pg;
+        ctx.lineWidth = (8 - pf * 4) * s;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      for (const tr of this.boostTrail) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (tr.life / 0.24) * 0.4);
+        const gGrad = ctx.createRadialGradient(tr.x, tr.y - 34 * s, 4, tr.x, tr.y - 34 * s, 38 * s);
+        gGrad.addColorStop(0, "#FFE866");
+        gGrad.addColorStop(0.55, "#69E0F7");
+        gGrad.addColorStop(1, "rgba(105,224,247,0)");
+        ctx.fillStyle = gGrad;
+        ctx.beginPath(); ctx.arc(tr.x, tr.y - 34 * s, 38 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
       // Hero 小满 (walks rightward during victory_walk!) & Boss 墨团怪
       const drawPx = this.mode === "victory_walk" ? px + this.victoryPlayerOffsetX : px;
       this.drawPlayer(ctx, drawPx, gy - this.playerY * s, s, now);
@@ -1853,19 +2059,22 @@
         this.drawBoss(ctx, bx, gy - 90 * s, s, now);
       }
 
-      // Paper airplanes with glowing tail ribbon
+      // Paper airplanes with bold glowing golden curved throw arc (Ref 5!)
       for (const pl of this.planes) {
         if (pl.trail.length > 1) {
           ctx.save();
-          ctx.strokeStyle = this.bossPhase === 3 ? "#E0AAFF" : "#FFD454";
-          ctx.lineWidth = 5 * s;
+          ctx.strokeStyle = pl.boosted ? "#69E0F7" : this.bossPhase === 3 ? "#E0AAFF" : "#FFD454";
+          ctx.lineWidth = (pl.boosted ? 9 : 6) * s;
           ctx.lineCap = "round";
-          ctx.globalAlpha = 0.65;
+          ctx.globalAlpha = pl.boosted ? 0.9 : 0.78;
           ctx.beginPath();
           pl.trail.forEach((pt, idx) => {
             if (idx === 0) ctx.moveTo(pt.x, pt.y);
             else ctx.lineTo(pt.x, pt.y);
           });
+          ctx.stroke();
+          ctx.strokeStyle = "#FFF9D6";
+          ctx.lineWidth = (pl.boosted ? 3.5 : 2.2) * s;
           ctx.stroke();
           ctx.restore();
         }
@@ -1956,7 +2165,7 @@
       const text = "连收 ×" + this.pickupChain;
       ctx.save();
       ctx.globalAlpha = Math.min(1, (1.25-collected)*5);
-      const yOffset = this.magnetTimer > 0 || this.hasBubbleShield ? 40 : 0;
+      const yOffset = this.magnetTimer > 0 || this.hasBubbleShield || this.boostTimer > 0 ? 40 : 0;
       ctx.translate(wide ? 72 : 61, (this.layout === "tall" ? 150 : this.viewportH < 520 ? 78 : 108) + yOffset);
       ctx.rotate(-.07);
       ctx.font = '900 ' + (wide ? 22 : 16) + 'px "Microsoft YaHei",sans-serif';
@@ -2430,6 +2639,17 @@
       }
       ctx.restore();
 
+      // Bold glowing yellow hit circle around Boss on impact (Ref 5 concept!)
+      if (this.bossHitRingTimer > 0 && !this.reducedMotion) {
+        const hf = 1 - this.bossHitRingTimer / 0.36;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - hf * 0.85);
+        ctx.strokeStyle = "#FFD454";
+        ctx.lineWidth = (5.2 - hf * 2) * Math.max(0.85, s);
+        ctx.beginPath(); ctx.arc(x, y + floatY, (64 + hf * 18) * Math.max(0.85, s), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
       // In-world realtime Boss health bar above head
       if (this.mode !== "tutorial") {
         ctx.save();
@@ -2533,7 +2753,16 @@
     drawPowerup(ctx, x, y, s, type) {
       ctx.save();
       ctx.translate(x, y + Math.sin(performance.now() * 0.007) * 6 * s);
-      const img = type === "magnet" ? this.assets.powerMagnet : this.assets.powerShield;
+      if (type === "boost") {
+        const now = performance.now() * 0.004;
+        ctx.save(); ctx.rotate(now);
+        ctx.strokeStyle = "#FFE866"; ctx.lineWidth = 3.2 * s; ctx.setLineDash([10 * s, 7 * s]);
+        ctx.beginPath(); ctx.arc(0, 0, 34 * s, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = "rgba(105, 224, 247, 0.28)";
+        ctx.beginPath(); ctx.arc(0, 0, 31 * s, 0, Math.PI * 2); ctx.fill();
+      }
+      const img = type === "magnet" ? this.assets.powerMagnet : type === "boost" ? this.assets.powerBoost : this.assets.powerShield;
       if (img) {
         const w = 58 * s, h = w * (img.height / img.width);
         ctx.drawImage(img, -w / 2, -h / 2, w, h);

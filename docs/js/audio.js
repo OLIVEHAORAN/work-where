@@ -126,6 +126,15 @@
       tone({ type: "sine", freq: 784, endFreq: 1175, dur: 0.08, gain: 0.095 });
       tone({ type: "triangle", freq: 1046.5, endFreq: 1568, dur: 0.11, gain: 0.085, delay: 0.045 });
     },
+    boost() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        tone({ type: "sawtooth", freq: f, endFreq: f * 1.12, dur: 0.1, gain: 0.06, delay: i * 0.04 });
+      });
+    },
+    smash() {
+      tone({ type: "square", freq: 340, endFreq: 760, dur: 0.075, gain: 0.07 });
+      tone({ type: "triangle", freq: 620, endFreq: 1180, dur: 0.09, gain: 0.07, delay: 0.025 });
+    },
   };
 
   window.GameAudio = Sfx;

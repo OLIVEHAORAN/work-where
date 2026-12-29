@@ -61,6 +61,18 @@
     }
   }
 
+  function syncCoastSource() {
+    const img = $("coast-img");
+    if (!img) return;
+    const w = window.innerWidth, h = window.innerHeight, r = w / Math.max(1, h);
+    const want = r <= 0.9 ? "assets/ui/coast-tall.webp"
+      : (w >= 480 && r >= 0.73 && r <= 1.4) ? "assets/ui/coast-square.webp"
+      : "assets/ui/coast-wide.webp";
+    if (img.getAttribute("src") !== want) {
+      img.setAttribute("src", want);
+    }
+  }
+
   function showScreen(screenId) {
     document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
     // Free the hidden high-DPI drawing surface. Sprites remain cached for retries.
@@ -68,6 +80,7 @@
     if (screenId !== "screen-game" && canvas.width > 1) canvas.width = canvas.height = 1;
     const screen = $(screenId);
     screen.classList.add("active");
+    if (screenId === "screen-map") syncCoastSource();
     river.sync();
     screen.tabIndex = -1;
     screen.focus({ preventScroll: true });
@@ -139,42 +152,78 @@
     </div>`;
   }
 
-  // F01. Each station has a clickable landmark above (or beside) its nameplate.
+  // Sequential route unlock: Station 1 open -> clear 1 to open 2 -> clear 2 to open 3
+  function isJobUnlocked(job) {
+    if (!job || job.order <= 1) return true;
+    const prev = data.jobs.find((j) => j.order === job.order - 1);
+    return !prev || (save.stars[prev.id] || 0) >= 1;
+  }
+
+  function getPrevJob(job) {
+    return data.jobs.find((j) => j.order === job.order - 1) || null;
+  }
+
+  function getFrontierJob() {
+    const ordered = [...data.jobs].sort((a, b) => a.order - b.order);
+    const unlocked = ordered.filter((j) => j.playable && isJobUnlocked(j));
+    return unlocked.find((j) => (save.stars[j.id] || 0) === 0) || unlocked[unlocked.length - 1] || ordered[0];
+  }
+
+  // F01. Each station follows the route sequentially with an unmistakable start beacon.
   function renderMap() {
     const nodes = $("map-nodes");
     nodes.replaceChildren();
     $("earned").textContent = data.jobs.reduce((sum, job) => sum + (save.stars[job.id] || 0), 0);
     $("available").textContent = "/ " + data.jobs.length * 3;
-    const current = activeJob || data.jobs.find(job => job.playable);
-    for (const job of data.jobs) {
+    const frontier = getFrontierJob();
+    const target = frontier;
+    for (const job of [...data.jobs].sort((a, b) => a.order - b.order)) {
       const earned = save.stars[job.id] || 0;
+      const unlocked = job.playable && isJobUnlocked(job);
+      const isFrontier = unlocked && job.id === frontier.id;
+      const beaconText = !isFrontier ? "" : earned === 0
+        ? (job.order === 1 ? "🚩 起点 · 点这里" : job.order === 2 ? "🚩 下一站 · 出发" : "🚩 最终站 · 出发")
+        : "";
       const node = document.createElement("button");
       node.type = "button";
-      node.className = "map-node " + (job.playable ? "active-node" : "locked");
-      node.setAttribute("aria-label", `${job.name}，${job.role}，已获 ${earned} 星，${job.playable ? "选择难度" : "筹备中，查看预览"}`);
+      node.dataset.job = job.id;
+      const cls = ["map-node", unlocked ? "active-node" : "locked"];
+      if (isFrontier) cls.push("frontier-node");
+      if (earned > 0) cls.push("cleared-node");
+      node.className = cls.join(" ");
+      const prev = getPrevJob(job);
+      node.setAttribute("aria-label", `第 ${job.order} 站 ${job.name}，${job.role}，已获 ${earned} 星，${unlocked ? (isFrontier && earned === 0 ? "当前起点，点击出发" : "选择难度") : `未解锁，需先通关${prev ? prev.name : "上一站"}`}`);
       node.innerHTML = `
         <span class="building-hit"></span>
         <span class="sign">
+          ${beaconText ? `<span class="route-beacon" aria-hidden="true">${beaconText}</span>` : ""}
           <span class="star-row">${starsHTML(earned)}</span>
-          <span class="medallion"><span class="keycap">${icon(job.playable ? "play" : "lock")}</span></span>
-          <span class="station">${job.name}</span>
+          <span class="medallion"><span class="keycap">${icon(unlocked ? "play" : "lock")}</span></span>
+          <span class="station"><i class="station-num">${job.order}</i>${job.name}</span>
         </span>`;
       node.addEventListener("click", () => chooseJob(job));
       nodes.append(node);
     }
-    $("btn-play").disabled = !current;
-    $("btn-play").onclick = () => chooseJob(current);
+    $("btn-play").disabled = !target;
+    $("btn-play").querySelector("span").textContent = (save.stars[target.id] || 0) === 0
+      ? `从「${target.name}」出发`
+      : `前往「${target.name}」`;
+    $("btn-play").onclick = () => chooseJob(target);
   }
 
   function chooseJob(job) {
-    if (job.playable) {
+    if (job.playable && isJobUnlocked(job)) {
       openCommission(job);
       return;
     }
+    const prev = getPrevJob(job);
     $("preview-art").dataset.job = job.id;
-    $("preview-role").textContent = job.role;
+    $("preview-role").textContent = `第 ${job.order} 站 · ${job.role}`;
     $("preview-task").textContent = job.commission;
-    showMapDialog(job.name, false);
+    $("preview-hint").textContent = prev
+      ? `🔒 请先通关第 ${prev.order} 站「${prev.name}」（任意难度获得 1 星）即可沿路线解锁本站！`
+      : "这个站点正在筹备中，敬请期待！";
+    showMapDialog(`${job.name} · 待解锁`, false);
   }
 
   function showMapDialog(title, settings) {
@@ -332,21 +381,31 @@
     // An unchanging HUD requires no layout, nodes, or HTML string assembly.
     const old = previousHUD;
     const magnet = Math.round(h.magnetTimer * 100 / (h.magnetDuration || 1));
+    const boost = Math.round((h.boostTimer || 0) * 100 / (h.boostDuration || 1));
+    const bossPct = typeof h.bossHpPct === "number" ? h.bossHpPct : 100;
     if (old && h.mode === old.mode && h.bossPhase === old.bossPhase &&
         h.collection === old.collection && h.hearts === old.hearts && h.formation === old.formation &&
         h.collectionRevision === old.collectionRevision && h.hasBubbleShield === old.hasBubbleShield &&
         h.tutHint === old.tutHint && h.tutBanner === old.tutBanner && h.swapBanner === old.swapBanner &&
         h.victoryStory === old.victoryStory && h.victoryCollected === old.victoryCollected &&
-        h.hasCheckpoint === old.hasCheckpoint && !$("debug-panel").open) {
+        h.hasCheckpoint === old.hasCheckpoint && h.bossName === old.bossName &&
+        bossPct === old.bossPct && !$("debug-panel").open) {
       if (magnet !== old.magnet) {
         $("buff-magnet").classList.toggle("hidden", !magnet);
         $("buff-magnet-fill").style.width = magnet + "%";
         old.magnet = magnet;
       }
+      if (boost !== old.boost) {
+        $("buff-boost").classList.toggle("hidden", !boost);
+        $("buff-boost-fill").style.width = boost + "%";
+        old.boost = boost;
+      }
       return;
     }
     previousHUD = h;
     h.magnet = magnet;
+    h.boost = boost;
+    h.bossPct = bossPct;
     const heartKey = h.hearts + "/" + h.maxHearts;
     if (heartKey !== lastHearts) {
       lastHearts = heartKey;
@@ -380,7 +439,17 @@
     if (fresh || old.collectionRevision !== h.collectionRevision) {
       updateCollection(h.collection, fresh);
     }
+    $("hud-center-box").classList.toggle("hidden", h.victoryWalk);
     $("hud-collection").classList.toggle("hidden", h.victoryWalk);
+    $("hud-boss-bar").classList.toggle("hidden", h.mode === "tutorial" || h.victoryWalk);
+    if (h.mode !== "tutorial" && !h.victoryWalk) {
+      $("hud-boss-name").textContent = h.bossName || "墨团怪";
+      $("hud-boss-fill").style.width = `${Math.max(0, Math.min(100, bossPct))}%`;
+      $("hud-boss-fill").style.background = h.bossPhase === 3
+        ? "linear-gradient(90deg,#c77dff,#9333ea)"
+        : (h.bossColor ? `linear-gradient(90deg,#ffae42,${h.bossColor})` : "linear-gradient(90deg,#ff7a3d,#e95530)");
+      $("hud-boss-pct").textContent = `${bossPct}%`;
+    }
 
     // Buff pills
     const magOn = magnet > 0;
@@ -390,6 +459,9 @@
       $("buff-magnet-fill").style.width = `${mPct}%`;
     }
     $("buff-shield").classList.toggle("hidden", !h.hasBubbleShield);
+    const boostOn = boost > 0;
+    $("buff-boost").classList.toggle("hidden", !boostOn);
+    if (boostOn) $("buff-boost-fill").style.width = `${Math.max(0, Math.min(100, boost))}%`;
 
     // Tutorial & Swap banners
     const isTut = h.mode === "tutorial";
@@ -461,13 +533,18 @@
       ["受伤", stats.damageTaken], ["剩余红心", winData.heartsLeft],
       [winData.lineup.length > 1 ? "击败首领" : "墨团怪换位", winData.lineup.length > 1 ? winData.lineup.length : stats.bossSwaps], ["检查点续跑", stats.checkpointsUsed],
       ["磁铁吸附", stats.magnetsUsed], ["护盾挡伤", stats.shieldsBlocked],
-      ["拾取挂卡", stats.healsUsed], ["恢复红心", "+" + stats.healTotalAmount]
+      ["极速冲刺", stats.boostsUsed || 0], ["拾取挂卡", stats.healsUsed], ["恢复红心", "+" + stats.healTotalAmount]
     ];
     $("win-perf-text").innerHTML = records.map(([key,value]) =>
       `<span>${key}<b>${value}</b></span>`).join("");
 
     const nextBtn = $("btn-win-next-tier");
-    if (winData.tier.id === "intro") {
+    const nextStation = data.jobs.find((j) => j.order === activeJob.order + 1);
+    const justUnlockedNext = prevStars === 0 && newStars >= 1 && nextStation && nextStation.playable;
+    if (justUnlockedNext) {
+      nextBtn.textContent = `解锁下一站：${nextStation.name} →`;
+      nextBtn.onclick = () => { activeJob = nextStation; activeTier = data.tiers[0]; openCommission(nextStation); };
+    } else if (winData.tier.id === "intro") {
       nextBtn.textContent = "试试中等（2 星银边）";
       nextBtn.onclick = () => { activeTier = data.tiers[1]; startSelectedRun(); };
     } else if (winData.tier.id === "entry") {
@@ -532,7 +609,7 @@
     $("gallery-total-stars").textContent = `${total} / ${data.jobs.length * 3} 星`;
     const list = $("gallery-list");
     list.replaceChildren();
-    data.jobs.forEach(job => {
+    [...data.jobs].sort((a, b) => a.order - b.order).forEach(job => {
       const stars = save.stars[job.id] || 0;
       const card = document.createElement("article");
       card.className = "card gallery-card";
@@ -552,16 +629,17 @@
         renderHeatmapInto(grid, job);
         card.append(grid);
       }
-      if (job.playable) {
+      if (job.playable && isJobUnlocked(job)) {
         const play = document.createElement("button");
         play.className = "btn btn-secondary";
         play.textContent = stars ? "再跑一次" : "去见习，解锁图鉴";
         play.onclick = () => chooseJob(job);
         card.append(play);
       } else {
+        const prev = getPrevJob(job);
         const note = document.createElement("span");
         note.className = "locked-caption";
-        note.innerHTML = icon("lock") + "筹备中";
+        note.innerHTML = icon("lock") + (prev ? `先通关「${prev.name}」解锁` : "筹备中");
         card.append(note);
       }
       list.append(card);
@@ -598,6 +676,13 @@
 
   async function init() {
     if (!storageOk) $("storage-warn").classList.remove("hidden");
+    const initParams = new URLSearchParams(location.search);
+    if (initParams.get("debug") === "1" && initParams.get("reset") === "1") {
+      try { localStorage.removeItem(SAVE_KEY); } catch {}
+      save = structuredClone(DEFAULT_SAVE);
+      activeJob = null; activeTier = null;
+    }
+    syncCoastSource();
     try {
       const resp = await fetch("data/jobs.json");
       data = await resp.json();
@@ -686,6 +771,24 @@
     });
     applyPrefs();
     renderMap();
+
+    // Fast boot splash dismissal once map DOM & active hero image finish decoding (1.6s cap)
+    const loader = $("boot-loader");
+    const dismissLoader = () => { if (loader) loader.classList.add("done"); };
+    const heroImg = document.querySelector(".coast img");
+    const waitHero = heroImg && heroImg.decode ? heroImg.decode().catch(() => {}) : Promise.resolve();
+    Promise.race([waitHero, new Promise((r) => setTimeout(r, 1600))]).then(() => {
+      dismissLoader();
+      // Idle-preload engine & frontier station assets so tapping "出发" feels instant
+      const warm = () => {
+        const fj = getFrontierJob();
+        if (!boot && fj) {
+          boot = bootEngine().then(() => engine.loadAssets(fj)).catch(() => { boot = null; });
+        }
+      };
+      if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1400 });
+      else setTimeout(warm, 900);
+    });
 
     $("btn-settings").addEventListener("click", () => showMapDialog("游戏设置", true));
     $("map-dialog").addEventListener("close", () => river.sync());
@@ -816,15 +919,23 @@
         else if (act === "phase3") engine.debugJumpPhase(3);
         else if (act === "swap") engine.debugTriggerSwap();
         else if (act === "magnet") engine.debugSpawnPowerup("magnet");
+        else if (act === "boost") engine.debugSpawnPowerup("boost");
         else if (act === "heal") engine.debugSpawnPowerup("heal");
         else if (act === "hurt") engine.debugTriggerDamage();
         else if (act === "freeze") engine.triggerFreeze("模拟横竖屏切换：已冻结当前帧，点击继续倒数 3 秒恢复。");
         else if (act === "win") engine.debugInstantWin();
+        else if (act === "reset-save") {
+          try { localStorage.removeItem(SAVE_KEY); } catch {}
+          save = structuredClone(DEFAULT_SAVE);
+          activeJob = null; activeTier = null;
+          hideAllOverlays(); engine.stopToMenu(); renderMap(); showScreen("screen-map");
+        }
       });
     });
 
     function onResize() {
       const playing = $("screen-game").classList.contains("active");
+      syncCoastSource();
       if (engine && playing) engine.resize(false);
       else {
         const { innerWidth: w, innerHeight: h } = window;
