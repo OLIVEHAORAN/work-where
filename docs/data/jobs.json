@@ -1,0 +1,673 @@
+{
+  "version": "0.9.0-relay",
+  "updatedAt": "2026-12-29",
+  "combat": {
+    "normalDamage": 10,
+    "magnetRadius": 300,
+    "phase2Ratio": 0.65,
+    "relayScale": 2,
+    "relayBosses": [
+      {
+        "id": "ink",
+        "name": "墨团怪",
+        "sprite": "assets/boss/idle.png",
+        "trait": "轻击",
+        "weight": 8,
+        "hit": 0.5,
+        "pace": 1.08,
+        "color": "#e95530",
+        "size": 0.89,
+        "tip": "轻击半心，留意高低招"
+      },
+      {
+        "id": "boulder",
+        "name": "岩甲怪",
+        "sprite": "assets/boss/boulder.svg",
+        "trait": "厚血",
+        "weight": 16,
+        "hit": 1,
+        "pace": 1.32,
+        "color": "#1cbaa4",
+        "size": 1.05,
+        "tip": "血厚出手慢，跳过地面重击"
+      },
+      {
+        "id": "spark",
+        "name": "闪电怪",
+        "sprite": "assets/boss/spark.svg",
+        "trait": "强攻",
+        "weight": 6,
+        "hit": 1.5,
+        "pace": 0.94,
+        "color": "#f34458",
+        "size": 0.9,
+        "tip": "一击一心半，留意空中快攻"
+      }
+    ]
+  },
+  "tiers": [
+    {
+      "id": "intro",
+      "name": "普通",
+      "stars": 1,
+      "multiplier": 3,
+      "totalHits": 36,
+      "totalHp": 360,
+      "speed": 185,
+      "warnLead": 1.6,
+      "attackMin": 6,
+      "attackMax": 8,
+      "doubleAttackChance": 0,
+      "waveMin": 5.65,
+      "waveMax": 6.35,
+      "healAmount": 1,
+      "healLabel": "+1",
+      "healMin": 13,
+      "healMax": 17,
+      "magnetMin": 17,
+      "magnetMax": 22,
+      "magnetDuration": 8,
+      "shieldMin": 22,
+      "shieldMax": 28,
+      "phase3Ratio": 0.1,
+      "phase3Damage": 5,
+      "swapMin": 22,
+      "swapMax": 26,
+      "checkpoints": [
+        1
+      ],
+      "badgeRim": "plain",
+      "badgeRimLabel": "素边",
+      "summary": "185 px/s · 挂卡 +1 心 · 单次来袭，设有续跑检查点",
+      "checkpointDesc": "单次来袭，设有续跑检查点",
+      "meters": {
+        "speed": 1,
+        "attack": 1,
+        "heal": 3,
+        "armor": 1
+      },
+      "relayWaveScale": 1
+    },
+    {
+      "id": "entry",
+      "name": "中等",
+      "stars": 2,
+      "multiplier": 4,
+      "totalHits": 48,
+      "totalHp": 480,
+      "speed": 213,
+      "warnLead": 1.32,
+      "attackMin": 4.9,
+      "attackMax": 6.3,
+      "doubleAttackChance": 0.18,
+      "waveMin": 3.6,
+      "waveMax": 4.44,
+      "healAmount": 1,
+      "healLabel": "+1",
+      "healMin": 13,
+      "healMax": 17,
+      "magnetMin": 21,
+      "magnetMax": 27,
+      "magnetDuration": 7,
+      "shieldMin": 25,
+      "shieldMax": 31,
+      "phase3Ratio": 0.12,
+      "phase3Damage": 4,
+      "swapMin": 16,
+      "swapMax": 20,
+      "checkpoints": [
+        1
+      ],
+      "badgeRim": "silver",
+      "badgeRimLabel": "银边",
+      "summary": "213 px/s · 挂卡 +1 心 · 偶尔追击，设有续跑检查点",
+      "checkpointDesc": "偶尔追击，设有续跑检查点",
+      "meters": {
+        "speed": 2,
+        "attack": 2,
+        "heal": 3,
+        "armor": 2
+      },
+      "relayWaveScale": 1.1
+    },
+    {
+      "id": "challenge",
+      "name": "高级",
+      "stars": 3,
+      "multiplier": 5,
+      "totalHits": 60,
+      "totalHp": 600,
+      "speed": 240,
+      "warnLead": 1.1,
+      "attackMin": 3.8,
+      "attackMax": 5.2,
+      "doubleAttackChance": 0.32,
+      "waveMin": 2.5,
+      "waveMax": 3.2,
+      "healAmount": 1,
+      "healLabel": "+1",
+      "healMin": 13,
+      "healMax": 17,
+      "magnetMin": 24,
+      "magnetMax": 30,
+      "magnetDuration": 6,
+      "shieldMin": 28,
+      "shieldMax": 35,
+      "phase3Ratio": 0.15,
+      "phase3Damage": 3,
+      "swapMin": 12,
+      "swapMax": 16,
+      "checkpoints": [],
+      "badgeRim": "gold",
+      "badgeRimLabel": "金边",
+      "summary": "240 px/s · 挂卡 +1 心 · 更快的追击与换位，一命通关",
+      "checkpointDesc": "更快的追击与换位，一命通关",
+      "meters": {
+        "speed": 3,
+        "attack": 3,
+        "heal": 3,
+        "armor": 3
+      },
+      "relayWaveScale": 1.24
+    }
+  ],
+  "tutorial": {
+    "duration": 30,
+    "steps": [
+      {
+        "start": 0,
+        "end": 5,
+        "hint": "点一下跳，连点/长按二段跳！",
+        "desc": "跨过前方纸箱（体验惯性绊脚不扣心）"
+      },
+      {
+        "start": 5,
+        "end": 10,
+        "hint": "接住绘本！",
+        "desc": "沿弧线拾取绘本，纸飞机反击墨团怪"
+      },
+      {
+        "start": 10,
+        "end": 16,
+        "hint": "积木滚来，跳跃/二段跳躲开！",
+        "desc": "留意地面弯曲预警虚线与起跳箭头"
+      },
+      {
+        "start": 16,
+        "end": 22,
+        "hint": "空中拐弯攻击，按滑铲 ↓ 钻过！",
+        "desc": "按 Shift/↓ 或左下「滑铲」低姿贴地躲避"
+      },
+      {
+        "start": 22,
+        "end": 30,
+        "hint": "拾取挂卡与磁铁！",
+        "desc": "补血挂卡可回心，磁铁可自动吸附道具"
+      }
+    ]
+  },
+  "jobs": [
+    {
+      "id": "teacher",
+      "order": 1,
+      "name": "向阳幼儿园",
+      "role": "幼儿园教师",
+      "badgeName": "故事伙伴",
+      "roleNeedsTitle": "幼儿园教师 · 岗位需要掌握的技能",
+      "storyFinale": "墨迹散去！《小兔回家》共读故事展开了——小满走过去拾起这一岗所需的 6 项技能吧！",
+      "storySummary": "通过这 6 项知识与工具，小满耐心等待孩子开口、设计停顿提问并记下细节，顺利完成了《小兔回家》共读委托！",
+      "commission": "带幼儿共读《小兔回家》，留意每个孩子想怎样参与",
+      "themeHint": "海风绘本全景 · 飞鸟与小兔 · 随机障碍波次 · 磁铁与护盾泡泡",
+      "source": "教育部《幼儿园保育教育质量评估指南》",
+      "playable": true,
+      "obstacles": [
+        "牛皮纸箱",
+        "绘本篮"
+      ],
+      "attacks": {
+        "low": {
+          "name": "滚来的散落积木堆",
+          "failTip": "积木滚到箭头再跳，小心换位后从身后追来"
+        },
+        "high": {
+          "name": "飘来的分心吵闹喇叭",
+          "failTip": "喇叭在上，贴着地面稳住别跳"
+        }
+      },
+      "heal": {
+        "name": "教师资格证",
+        "note": "虚构见习挂卡"
+      },
+      "items": [
+        {
+          "id": "teacher_k1",
+          "code": "K1",
+          "sprite": "assets/props/teacher_k1.png",
+          "stage": "邀请参与",
+          "stageIndex": 0,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "儿童心理",
+          "shortName": "儿童心理",
+          "icon": "笑脸情绪气泡",
+          "weight": 3,
+          "color": "#FFD166",
+          "accent": "#F4A261",
+          "quote": "有人指着图却没说话，小满等了一会儿，再轻声接话。",
+          "desc": "识别害羞或沉默幼儿的参与节奏，先等待再回应。",
+          "exercise": "和家人或朋友共读一段图文时，试着在翻页后数 3 秒再提问，看看对方会先说出什么细节。"
+        },
+        {
+          "id": "teacher_t1",
+          "code": "T1",
+          "sprite": "assets/props/teacher_t1.png",
+          "stage": "邀请参与",
+          "stageIndex": 0,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "兔子手偶",
+          "shortName": "兔子手偶",
+          "icon": "布偶兔（橙袖）",
+          "weight": 1,
+          "color": "#FFF0D4",
+          "accent": "#E95530",
+          "quote": "害羞的小朋友先跟橙袖小兔挥了挥手，才慢慢坐近圈里。",
+          "desc": "用角色化过渡工具降低低龄幼儿开口与融入的心理门槛。",
+          "exercise": "找一只普通玩偶或用袜子套在手上，换个轻柔声音给一个小物件打招呼，体验“借物说话”的缓冲感。"
+        },
+        {
+          "id": "teacher_k2",
+          "code": "K2",
+          "sprite": "assets/props/teacher_k2.png",
+          "stage": "一起读图",
+          "stageIndex": 1,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "幼教活动设计",
+          "shortName": "活动设计",
+          "icon": "青色线圈本",
+          "weight": 3,
+          "color": "#2A9D8F",
+          "accent": "#08685E",
+          "quote": "提前标好了三个猜剧情的停顿点，不急着一口气念完。",
+          "desc": "提前规划提问、停顿与互动节奏，把共读变成共同探索。",
+          "exercise": "挑一本 8 页以内的小册子，给自己写下 2 个“停下来猜下一页”的位置，感受节奏变化。"
+        },
+        {
+          "id": "teacher_t2",
+          "code": "T2",
+          "sprite": "assets/props/teacher_t2.png",
+          "stage": "一起读图",
+          "stageIndex": 1,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "绘本",
+          "shortName": "绘本",
+          "icon": "红色星书",
+          "weight": 2,
+          "color": "#E76F51",
+          "accent": "#FFD454",
+          "quote": "用大图和翻页留白把分散的目光重新聚回故事。",
+          "desc": "以视觉主线、翻页节奏与留白设计支撑共同阅读的注意力。",
+          "exercise": "翻看任意一页插画，遮住文字，试着只凭画面找出 3 个值得别人留意的小线索。"
+        },
+        {
+          "id": "teacher_k3",
+          "code": "K3",
+          "sprite": "assets/props/teacher_k3.png",
+          "stage": "回顾活动",
+          "stageIndex": 2,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "观察方法",
+          "shortName": "观察方法",
+          "icon": "金色观察镜",
+          "weight": 2,
+          "color": "#5BBFDC",
+          "accent": "#15364A",
+          "quote": "记下谁主动指出了草丛里的耳朵，而不是只写“大家很开心”。",
+          "desc": "用具体行为记录代替笼统评价，支撑下一次更贴合的支持。",
+          "exercise": "观察身边一件日常互动 30 秒，写下 1 句“只描述动作、不下判断”的客观记录。"
+        },
+        {
+          "id": "teacher_t3",
+          "code": "T3",
+          "sprite": "assets/props/teacher_t3.png",
+          "stage": "回顾活动",
+          "stageIndex": 2,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "记录笔",
+          "shortName": "记录笔",
+          "icon": "黄色铅笔",
+          "weight": 1,
+          "color": "#FFD454",
+          "accent": "#F48C06",
+          "quote": "活动刚结束，用笔速记下一次可以保留的小互动（现代园所也常用电子观察表）。",
+          "desc": "把即时观察快速落成可复盘的笔记，避免隔天遗忘细节。",
+          "exercise": "在一场会议或阅读结束的 2 分钟内，用 1 句话写下“下次绝对要保留的一个做法”。"
+        }
+      ],
+      "art": {
+        "building": "assets/ui/sunny-school.webp",
+        "cover": "assets/ui/storytime.webp",
+        "low": "assets/hazards/atk_blocks.png",
+        "high": "assets/hazards/atk_megaphone.png",
+        "box": "assets/hazards/obs_box.png",
+        "heal": "assets/props/heal_card.png"
+      },
+      "guide": [
+        "积木",
+        "喇叭"
+      ]
+    },
+    {
+      "id": "baker",
+      "order": 2,
+      "name": "麦浪面包房",
+      "role": "面包师",
+      "badgeName": "晨光面包",
+      "commission": "为早市做出一批大小均匀、上色一致的小餐包",
+      "themeHint": "面包师 · 二星起随机轮换，最多三只",
+      "source": "O*NET Bakers (51-3011.00)",
+      "playable": true,
+      "obstacles": [
+        "面粉袋",
+        "烤盘车"
+      ],
+      "attacks": {
+        "low": {
+          "name": "失控擀面杖",
+          "failTip": "擀面杖滚到箭头再跳"
+        },
+        "high": {
+          "name": "飞来订单夹",
+          "failTip": "订单夹在上，贴着地面跑"
+        }
+      },
+      "heal": {
+        "name": "出炉合格卡",
+        "note": "虚构见习挂卡"
+      },
+      "items": [
+        {
+          "id": "baker_k1",
+          "code": "K1",
+          "stage": "备料",
+          "stageIndex": 0,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "配方比例",
+          "shortName": "配方比例",
+          "icon": "克重比例条",
+          "weight": 3,
+          "color": "#F4A261",
+          "accent": "#15364A",
+          "quote": "份数加倍时按原烘焙百分比称量。",
+          "desc": "份数加倍时，按原比例称量各项原料。",
+          "exercise": "把一份二人食谱按克重换算成三人份。",
+          "sprite": "assets/props/baker_k1.svg"
+        },
+        {
+          "id": "baker_t1",
+          "code": "T1",
+          "stage": "备料",
+          "stageIndex": 0,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "电子秤",
+          "shortName": "电子秤",
+          "icon": "台式电子秤",
+          "weight": 3,
+          "color": "#A8DADC",
+          "accent": "#15364A",
+          "quote": "准确称重避免手感偏差。",
+          "desc": "准确称重面粉、水和酵母，避免靠手感出错。",
+          "exercise": "尝试凭手感倒出 100g 水再上秤核对误差。",
+          "sprite": "assets/props/baker_t1.svg"
+        },
+        {
+          "id": "baker_k2",
+          "code": "K2",
+          "stage": "分份",
+          "stageIndex": 1,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "分割整形",
+          "shortName": "分割整形",
+          "icon": "圆面团收口",
+          "weight": 2,
+          "color": "#FFE8B6",
+          "accent": "#E95530",
+          "quote": "滚圆收紧让烘烤膨胀均匀。",
+          "desc": "将面团滚圆收紧，保证烘烤时膨胀均匀。",
+          "exercise": "用橡皮泥或纸团练一次大小均匀的三等分。",
+          "sprite": "assets/props/baker_k2.svg"
+        },
+        {
+          "id": "baker_t2",
+          "code": "T2",
+          "stage": "分份",
+          "stageIndex": 1,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "分面刮板",
+          "shortName": "分面刮板",
+          "icon": "不锈钢刮板",
+          "weight": 1,
+          "color": "#CED4DA",
+          "accent": "#15364A",
+          "quote": "切分后称重微调每份大小。",
+          "desc": "用刮板切分，称重后微调每份大小。",
+          "exercise": "比较整块分割与二次微调的重量差。",
+          "sprite": "assets/props/baker_t2.svg"
+        },
+        {
+          "id": "baker_k3",
+          "code": "K3",
+          "stage": "烘烤",
+          "stageIndex": 2,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "上色观察",
+          "shortName": "上色观察",
+          "icon": "金黄餐包角",
+          "weight": 2,
+          "color": "#E9C46A",
+          "accent": "#9C6644",
+          "quote": "对比餐包顶部与底部色泽。",
+          "desc": "对比餐包顶部与底部色泽，判断出炉时机。",
+          "exercise": "用手机拍下同一面包烘烤前后的色阶变化。",
+          "sprite": "assets/props/baker_k3.svg"
+        },
+        {
+          "id": "baker_t3",
+          "code": "T3",
+          "stage": "烘烤",
+          "stageIndex": 2,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "计时器",
+          "shortName": "计时器",
+          "icon": "双铃圆形表",
+          "weight": 1,
+          "color": "#FFD454",
+          "accent": "#E76F51",
+          "quote": "响铃即核对烤盘上色。",
+          "desc": "听到提示音，立即核对烤盘表面上色。",
+          "exercise": "把日常烘焙或泡茶时间拆为两段复查提醒。",
+          "sprite": "assets/props/baker_t3.svg"
+        }
+      ],
+      "guide": [
+        "擀面杖",
+        "订单夹"
+      ],
+      "storyFinale": "早市开门了！拾起烘焙台上的六件道具。",
+      "storySummary": "小满用电子秤分好面团，再用计时器提醒自己观察上色。第一盘小餐包赶在早市前出炉了！",
+      "relay": true,
+      "art": {
+        "building": "assets/ui/baker.svg",
+        "cover": "assets/ui/baker.svg",
+        "low": "assets/hazards/baker_low.svg",
+        "high": "assets/hazards/baker_high.svg",
+        "box": "assets/hazards/baker_box.svg",
+        "heal": "assets/props/baker_heal.svg"
+      }
+    },
+    {
+      "id": "ui",
+      "order": 3,
+      "name": "海港设计室",
+      "role": "UI 设计师",
+      "badgeName": "清晰一按",
+      "commission": "修好一个让用户找不到“重试”按钮的失败页面",
+      "themeHint": "UI 设计师 · 二星起随机轮换，最多三只",
+      "source": "O*NET Web and Digital Interface Designers (15-1255.00)",
+      "playable": true,
+      "obstacles": [
+        "占位灰框",
+        "待定贴纸"
+      ],
+      "attacks": {
+        "low": {
+          "name": "滚动返工单",
+          "failTip": "返工单滚到箭头再跳"
+        },
+        "high": {
+          "name": "浮空报错窗",
+          "failTip": "报错窗在上，贴着地面跑"
+        }
+      },
+      "heal": {
+        "name": "评审通过卡",
+        "note": "虚构见习挂卡"
+      },
+      "items": [
+        {
+          "id": "ui_k1",
+          "code": "K1",
+          "stage": "找目标",
+          "stageIndex": 0,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "信息层级",
+          "shortName": "信息层级",
+          "icon": "三阶层级图",
+          "weight": 3,
+          "color": "#5BBFDC",
+          "accent": "#15364A",
+          "quote": "拉开标题、说明与主按钮权重。",
+          "desc": "拉开标题、说明与主按钮的视觉权重。",
+          "exercise": "眯眼看一张截图 2 秒，说出最先跳出来的元素。",
+          "sprite": "assets/props/ui_k1.svg"
+        },
+        {
+          "id": "ui_t1",
+          "code": "T1",
+          "stage": "找目标",
+          "stageIndex": 0,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "线框图",
+          "shortName": "线框图",
+          "icon": "灰线布局板",
+          "weight": 2,
+          "color": "#E9ECEF",
+          "accent": "#08685E",
+          "quote": "先画低保真线框突出重试落点。",
+          "desc": "先画低保真线框，突出“重试”的落点位置。",
+          "exercise": "用黑白铅笔在纸上画 3 种失败页按钮摆法。",
+          "sprite": "assets/props/ui_t1.svg"
+        },
+        {
+          "id": "ui_k2",
+          "code": "K2",
+          "stage": "做状态",
+          "stageIndex": 1,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "交互反馈",
+          "shortName": "交互反馈",
+          "icon": "波纹点击圈",
+          "weight": 2,
+          "color": "#2A9D8F",
+          "accent": "#FFF4D6",
+          "quote": "给操作补齐按下、等待与禁用态。",
+          "desc": "给操作补上按下、等待与禁用反馈。",
+          "exercise": "留意你常用 App 提交表单时的 3 种状态变化。",
+          "sprite": "assets/props/ui_k2.svg"
+        },
+        {
+          "id": "ui_t2",
+          "code": "T2",
+          "stage": "做状态",
+          "stageIndex": 1,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "组件状态库",
+          "shortName": "组件状态库",
+          "icon": "叠层按钮卡",
+          "weight": 1,
+          "color": "#FFD454",
+          "accent": "#15364A",
+          "quote": "调用默认、按下与等待变体。",
+          "desc": "从状态库调取重试按钮的默认、按下与等待变体。",
+          "exercise": "列出一个普通按钮至少需要哪 4 种视觉状态。",
+          "sprite": "assets/props/ui_t2.svg"
+        },
+        {
+          "id": "ui_k3",
+          "code": "K3",
+          "stage": "看行为",
+          "stageIndex": 2,
+          "kind": "knowledge",
+          "kindLabel": "知识",
+          "label": "可用性测试",
+          "shortName": "可用性测试",
+          "icon": "点击路径点",
+          "weight": 3,
+          "color": "#E76F51",
+          "accent": "#FFF4D6",
+          "quote": "观察用户第一眼落在哪、卡在哪。",
+          "desc": "观察真实用户第一眼落在哪里、卡在哪一步。",
+          "exercise": "不给提示请朋友找一个设置开关并记录停顿处。",
+          "sprite": "assets/props/ui_k3.svg"
+        },
+        {
+          "id": "ui_t3",
+          "code": "T3",
+          "stage": "看行为",
+          "stageIndex": 2,
+          "kind": "tool",
+          "kindLabel": "工具",
+          "label": "交互原型",
+          "shortName": "交互原型",
+          "icon": "连线手机框",
+          "weight": 1,
+          "color": "#8BD3BB",
+          "accent": "#08685E",
+          "quote": "请人点按验证下一步是否明确。",
+          "desc": "请人点击可跳转原型，验证下一点击是否明确。",
+          "exercise": "用两张便利贴模拟“点击→跳转”给他人试一次。",
+          "sprite": "assets/props/ui_t3.svg"
+        }
+      ],
+      "guide": [
+        "返工单",
+        "报错窗"
+      ],
+      "storyFinale": "重试按钮找到了！沿途拾起六件设计道具。",
+      "storySummary": "小满把重试按钮放到错误提示旁，在交互原型中补上点击反馈，再请人试一遍，确认失败后能继续。",
+      "relay": true,
+      "art": {
+        "building": "assets/ui/ui.svg",
+        "cover": "assets/ui/ui.svg",
+        "low": "assets/hazards/ui_low.svg",
+        "high": "assets/hazards/ui_high.svg",
+        "box": "assets/hazards/ui_box.svg",
+        "heal": "assets/props/ui_heal.svg"
+      }
+    }
+  ]
+}

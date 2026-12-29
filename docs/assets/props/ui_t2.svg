@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+
+<g stroke="#243a52" stroke-width="3.2" fill="#fff4db">
+<defs><g id="piece" transform="rotate(8 50 50)"><rect x="12" y="53" width="77" height="32" rx="16" fill="#5549b1"/><rect x="12" y="49" width="77" height="29" rx="16" fill="#998bff"/><circle cx="70" cy="63" r="10" fill="#fff"/><rect x="12" y="16" width="77" height="32" rx="16" fill="#13867f"/><rect x="12" y="11" width="77" height="30" rx="16" fill="#29bcb3"/><circle cx="29" cy="26" r="10" fill="#fff"/><path d="M54 26L61 32L72 21" fill="none" stroke="#fff" stroke-width="4"/></g></defs>
+<use href="#piece" stroke="#fffaf0" stroke-width="9"/>
+<use href="#piece"/>
+</g>
+</svg>

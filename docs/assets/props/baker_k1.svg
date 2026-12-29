@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+
+<g stroke="#243a52" stroke-width="3.2" fill="#fff4db">
+<defs><g id="piece" transform="rotate(-8 50 50)"><path d="M13 18H76V72Q76 85 64 85H33Q24 85 24 74V37Z" fill="#d9f6fb" /><path d="M76 34Q100 31 90 54Q86 66 76 66V56Q89 41 76 44Z" fill="#ff7351" /><path d="M25 44C35 35 50 53 75 42V72Q75 84 65 84H34Q25 84 25 75Z" fill="#ffb235" /><path d="M32 31H46M32 44H40M32 57H46M32 70H40" fill="none" stroke="#243a52" stroke-width="4"/><path d="M65 55V73" fill="none" stroke="#ffec9d" stroke-width="5"/></g></defs>
+<use href="#piece" stroke="#fffaf0" stroke-width="9"/>
+<use href="#piece"/>
+</g>
+</svg>

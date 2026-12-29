@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="264" viewBox="0 0 150 132" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="hide" x2="0" y2="1"><stop stop-color="#70c5b8"/><stop offset="1" stop-color="#33687a"/></linearGradient><linearGradient id="shine" x2="0" y2="1"><stop stop-color="#fff593"/><stop offset="1" stop-color="#f38428"/></linearGradient></defs>
+<g stroke="#243a52" stroke-width="3.2" fill="#fff4db">
+<g stroke-width="3.4">
+<path d="M32 48L17 27L42 32L53 14L80 8L106 18L116 34L134 29L123 53L141 68L140 95L123 105L120 118L92 118L75 124L47 116L26 119L19 102L9 89L12 64Z" fill="#fff" stroke="#fff9e7" stroke-width="11"/><path d="M32 48L17 27L42 32L53 14L80 8L106 18L116 34L134 29L123 53L141 68L140 95L123 105L120 118L92 118L75 124L47 116L26 119L19 102L9 89L12 64Z" fill="url(#hide)" /><path d="M35 58L40 43L114 41L120 71L106 100L73 113L43 100Z" fill="#263850" /><path d="M15 69L35 46L52 71L47 100L23 109L9 89Z" fill="url(#hide)" /><path d="M113 44L140 68L140 95L120 107L98 102L97 72Z" fill="url(#hide)" /><path d="M13 72L33 64L50 74L43 92L24 96L11 87Z" fill="#78bcba" /><path d="M102 74L124 65L138 73L138 88L122 96L103 90Z" fill="#78bcba" /><path d="M31 46L17 26L44 34L55 13L82 8L105 18L114 35L134 29L120 55L76 63Z" fill="url(#hide)" /><path d="M31 46L17 26L49 36L76 45L112 36L134 29L119 53L75 66Z" fill="url(#shine)" /><path d="M60 37L76 22L92 38L75 58Z" fill="url(#shine)" /><path d="M49 32L58 19L76 15" fill="none" stroke="#baf5d7" stroke-width="5"/><path d="M28 99L51 89L76 98L105 90L124 101L116 116L94 114L77 123L51 113L31 116Z" fill="url(#hide)" /><path d="M49 98L76 108L100 99" fill="none" stroke="#a2eada" stroke-width="4"/>
+<g transform="translate(55 73) scale(1 1)">
+<path d="M-15 -14L13 0Q12 15 -2 13Q-17 10 -15 -14Z" fill="#fff6d9" /><ellipse cx="1" cy="2" rx="6" ry="8" fill="#192b45" stroke="none"/>
+<circle cx="-1" cy="0" r="2.8" stroke="none" fill="#fff"/>
+<path d="M-18 -16L14 -1" fill="none" stroke="#172941" stroke-width="4.5"/></g><g transform="translate(92 73) scale(-1 1)">
+<path d="M-15 -14L13 0Q12 15 -2 13Q-17 10 -15 -14Z" fill="#fff6d9" /><ellipse cx="1" cy="2" rx="6" ry="8" fill="#192b45" stroke="none"/>
+<circle cx="-1" cy="0" r="2.8" stroke="none" fill="#fff"/>
+<path d="M-18 -16L14 -1" fill="none" stroke="#172941" stroke-width="4.5"/></g><path d="M68 90Q74 85 81 90" fill="none" stroke="#fff1cc" stroke-width="3"/>
+</g>
+</g>
+</svg>

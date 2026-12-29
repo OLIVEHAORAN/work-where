@@ -1,0 +1,847 @@
+// 《工作去哪儿》海风镇见习日 · HTML 界面与操作
+(function () {
+  "use strict";
+
+  const SAVE_KEY = "work_where_save_v03";
+
+  const DEFAULT_SAVE = {
+    version: "0.3.1-feel-upgrade",
+    tutorialSeen: false,
+    stars: { teacher: 0, baker: 0, ui: 0 },
+    prefs: { sfxOn: true, leftHand: false, reducedMotion: false },
+  };
+
+  let data = null;
+  let save = loadSave();
+  let storageOk = checkStorage();
+  let activeJob = null;
+  let activeTier = null;
+  let engine = null;
+  let prepareGame;
+  const river = new window.TownRiver(document.getElementById("river"));
+  let lastFocusedHeatmapCell = null;
+  let lastHearts = "", lastPhase = "";
+
+  const $ = (id) => document.getElementById(id);
+
+  function checkStorage() {
+    try {
+      const k = "__ww_test__";
+      localStorage.setItem(k, "1");
+      localStorage.removeItem(k);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return structuredClone(DEFAULT_SAVE);
+      const parsed = JSON.parse(raw);
+      return {
+        version: "0.4.0-art-upgrade",
+        tutorialSeen: !!parsed.tutorialSeen,
+        stars: { ...DEFAULT_SAVE.stars, ...(parsed.stars || {}) },
+        prefs: { ...DEFAULT_SAVE.prefs, ...(parsed.prefs || {}) },
+      };
+    } catch {
+      return structuredClone(DEFAULT_SAVE);
+    }
+  }
+
+  function persistSave() {
+    if (!storageOk) return;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    } catch {
+      storageOk = false;
+      $("storage-warn").classList.remove("hidden");
+    }
+  }
+
+  function showScreen(screenId) {
+    document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
+    // Free the hidden high-DPI drawing surface. Sprites remain cached for retries.
+    const canvas = $("game-canvas");
+    if (screenId !== "screen-game" && canvas.width > 1) canvas.width = canvas.height = 1;
+    const screen = $(screenId);
+    screen.classList.add("active");
+    river.sync();
+    screen.tabIndex = -1;
+    screen.focus({ preventScroll: true });
+    document.body.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
+
+  function icon(id, cls = "") {
+    return `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+  }
+
+  function starsHTML(count, slots = 3) {
+    return Array.from({ length: slots }, (_, i) => icon("star", i < count ? "star-on" : "star-off")).join("");
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  function itemEmoji(code) {
+    return { K1: "😊", T1: "🐰", K2: "📒", T2: "📕", K3: "🔍", T3: "✏️" }[code] || "★";
+  }
+  function rimInfo(stars) {
+    if (stars >= 3) return { cls: "rim-gold", label: "金边徽章（高级 3 星）" };
+    if (stars === 2) return { cls: "rim-silver", label: "银边徽章（中等 2 星）" };
+    if (stars === 1) return { cls: "", label: "素边基础徽章（普通 1 星）" };
+    return { cls: "", label: "未获得" };
+  }
+
+  // Precision SVG quarter-heart renderer (supports 0 / 0.25 / 0.5 / 0.75 / 1.0)
+  function renderQuarterHeartsSVG(hearts, maxHearts) {
+    let html = "";
+    for (let i = 0; i < maxHearts; i++) {
+      const frac = Math.max(0, Math.min(1, hearts - i));
+      const clipId = `hclip-${i}`;
+      const fillW = Math.round(frac * 24);
+      html += `
+        <svg class="heart-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <defs>
+            <clipPath id="${clipId}"><rect x="0" y="0" width="${fillW}" height="24" /></clipPath>
+          </defs>
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+            fill="#e6e9ec" stroke="#15364a" stroke-width="1.8" />
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+            fill="#e95530" clip-path="url(#${clipId})" stroke="#15364a" stroke-width="1.8" />
+        </svg>`;
+    }
+    return html;
+  }
+
+  function itemIconHTML(item, cls = "hm-sprite") {
+    if (item && item.sprite) return `<img class="${cls}" src="${item.sprite}" alt="${item.label}" />`;
+    return `<span aria-hidden="true">${itemEmoji(item ? item.code : "")}</span>`;
+  }
+
+  function renderMetersHTML(m) {
+    if (!m) return "";
+    const bar = (label, val, cls) => `
+      <div class="meter-row">
+        <span>${label}</span>
+        <span class="meter-dots">${[1, 2, 3].map((i) => `<i class="meter-dot ${i <= val ? cls : ""}"></i>`).join("")}</span>
+      </div>`;
+    return `<div class="meter-list">
+      ${bar("跑速", m.speed, "on-speed")}
+      ${bar("压迫", m.attack, "on-atk")}
+      ${bar("补给", m.heal, "on-heal")}
+      ${bar("墨盾", m.armor, "on-armor")}
+    </div>`;
+  }
+
+  // F01. Each station has a clickable landmark above (or beside) its nameplate.
+  function renderMap() {
+    const nodes = $("map-nodes");
+    nodes.replaceChildren();
+    $("earned").textContent = data.jobs.reduce((sum, job) => sum + (save.stars[job.id] || 0), 0);
+    $("available").textContent = "/ " + data.jobs.length * 3;
+    const current = activeJob || data.jobs.find(job => job.playable);
+    for (const job of data.jobs) {
+      const earned = save.stars[job.id] || 0;
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = "map-node " + (job.playable ? "active-node" : "locked");
+      node.setAttribute("aria-label", `${job.name}，${job.role}，已获 ${earned} 星，${job.playable ? "选择难度" : "筹备中，查看预览"}`);
+      node.innerHTML = `
+        <span class="building-hit"></span>
+        <span class="sign">
+          <span class="star-row">${starsHTML(earned)}</span>
+          <span class="medallion"><span class="keycap">${icon(job.playable ? "play" : "lock")}</span></span>
+          <span class="station">${job.name}</span>
+        </span>`;
+      node.addEventListener("click", () => chooseJob(job));
+      nodes.append(node);
+    }
+    $("btn-play").disabled = !current;
+    $("btn-play").onclick = () => chooseJob(current);
+  }
+
+  function chooseJob(job) {
+    if (job.playable) {
+      openCommission(job);
+      return;
+    }
+    $("preview-art").dataset.job = job.id;
+    $("preview-role").textContent = job.role;
+    $("preview-task").textContent = job.commission;
+    showMapDialog(job.name, false);
+  }
+
+  function showMapDialog(title, settings) {
+    $("dialog-title").textContent = title;
+    $("dialog-ok").textContent = settings ? "完成" : "返回";
+    $("home-settings").classList.toggle("hidden", !settings);
+    $("station-preview").classList.toggle("hidden", settings);
+    $("map-dialog").showModal();
+    river.sync();
+  }
+
+  // F02. Only update selected values to preserve keyboard focus.
+  function selectTier(tier) {
+    activeTier = tier;
+    const grid = $("tier-list");
+    data.tiers.forEach((item, i) => {
+      const selected = item.id === tier.id;
+      grid.children[i].tabIndex = selected ? 0 : -1;
+      grid.children[i].setAttribute("aria-checked", String(selected));
+    });
+    const count = activeJob.relay ? tier.stars : 1;
+    $("tier-meters").innerHTML = count === 1 ? renderMetersHTML(tier.meters) :
+      '<div class="relay-guide">' + data.combat.relayBosses.map(boss => `
+        <div><img src="${boss.sprite}" alt="" /><span>${boss.name}<small>${boss.trait} · ${boss.hit} 心</small></span></div>
+      `).join("") + '</div>';
+    const cp = tier.checkpoints.length ? (count > 1 ? "首只后可续跑" : "二阶段可续跑") : "一命通关";
+    const foes = count === 1 ? `墨团怪 ${tier.totalHp} 血` : `随机出战 ${count} 只`;
+    $("tier-hint").textContent = `${foes}  ·  挂卡 ${tier.healLabel} 心  ·  ${cp}`;
+  }
+
+  function openCommission(job) {
+    activeJob = job;
+    const cover = document.querySelector(".mission-hero img");
+    cover.src = job.art.cover;
+    cover.alt = job.id === "teacher" ? "小满和小兔一起读绘本" : job.name;
+    const guide = document.querySelectorAll(".field-guide span");
+    for (const [index, src] of [job.art.low, job.art.high, job.art.heal].entries()) {
+      const image = guide[index].querySelector("img");
+      image.src = src;
+      image.alt = index === 2 ? job.heal.name : job.guide[index];
+    }
+    guide[0].lastChild.textContent = "跳过" + job.guide[0];
+    guide[1].lastChild.textContent = "滑铲躲避";
+    $("comm-title").textContent = job.name;
+    $("comm-role").textContent = `第 ${job.order} 站  ·  ${job.role}`;
+    $("comm-task").textContent = job.commission;
+    $("comm-meta").textContent = `最佳 ${save.stars[job.id] || 0} / 3 星`;
+    const grid = $("tier-list");
+    grid.replaceChildren();
+    data.tiers.forEach((tier, i) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "tier-card";
+      card.setAttribute("role", "radio");
+      card.setAttribute("aria-label", tier.name + "，通关获得 " + tier.stars + " 星");
+      card.innerHTML = `<span>${starsHTML(tier.stars, tier.stars)}</span>${tier.name}`;
+      card.addEventListener("click", () => selectTier(tier));
+      card.addEventListener("keydown", e => {
+        const dir = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+        if (!dir) return;
+        e.preventDefault();
+        const next = (i + dir + data.tiers.length) % data.tiers.length;
+        selectTier(data.tiers[next]);
+        grid.children[next].focus();
+      });
+      grid.append(card);
+    });
+    selectTier(activeTier || data.tiers[0]);
+    showScreen("screen-commission");
+    prepareGame();
+  }
+
+  function startSelectedRun() {
+    if (!activeJob || !activeTier) return;
+    if (window.GameAudio) window.GameAudio.unlock();
+    showScreen("screen-game");
+    engine.resize(true);
+    hideAllOverlays();
+    const shouldTut = activeTier.id === "intro" && !save.tutorialSeen;
+    if (shouldTut) {
+      save.tutorialSeen = true;
+      persistSave();
+      engine.startTutorial(activeJob, activeTier, false);
+    } else {
+      engine.startFormalRun(activeJob, activeTier);
+    }
+  }
+
+  function startStandaloneTutorial() {
+    if (window.GameAudio) window.GameAudio.unlock();
+    if (!activeJob) activeJob = data.jobs[0];
+    if (!activeTier) activeTier = data.tiers[0];
+    showScreen("screen-game");
+    engine.resize(true);
+    hideAllOverlays();
+    engine.startTutorial(activeJob, activeTier, true);
+  }
+
+  function hideAllOverlays() {
+    $("pause-overlay").classList.add("hidden");
+    $("freeze-overlay").classList.add("hidden");
+    $("countdown-overlay").classList.add("hidden");
+  }
+
+  // One set of six item silhouettes. Rotation only changes their layout.
+  function updateCollection(items, reset) {
+    const row = $("hud-collection");
+    if (reset) {
+      row.replaceChildren();
+      for (const item of items) {
+        const slot = document.createElement("div");
+        slot.className = "collect-slot";
+        slot.setAttribute("role", "meter");
+        slot.setAttribute("aria-label", item.label);
+        slot.setAttribute("aria-valuemin", "0");
+        slot.setAttribute("aria-valuemax", item.capacity);
+        slot.style.setProperty("--art", `url("${new URL(item.sprite, document.baseURI).href}")`);
+        slot.innerHTML = `
+          <span class="collect-shape" aria-hidden="true">
+            <span class="collect-shell"></span>
+            <span class="collect-paint"></span>
+            <span class="collect-glint"></span>
+          </span>
+          <span class="collect-count" aria-hidden="true"><b></b>/${item.capacity}</span>
+          <span class="collect-tick" aria-hidden="true">✓</span>`;
+        row.append(slot);
+      }
+    }
+    items.forEach((item,i) => {
+      const el = row.children[i];
+      const previous = el.getAttribute("aria-valuenow");
+      if (previous === String(item.value)) return;
+      const full = item.value === item.capacity;
+      el.setAttribute("aria-valuenow", item.value);
+      el.setAttribute("aria-valuetext", `${item.value} / ${item.capacity}${full ? "，已集满" : ""}`);
+      el.classList.toggle("full", full);
+      el.classList.toggle("partial", item.value > 0 && !full);
+      const fill = item.value / item.capacity;
+      const empty = item.level ? item.level(fill) : 100 * (1 - fill);
+      el.style.setProperty("--empty", empty + "%");
+      el.querySelector("b").textContent = item.value;
+      if (!reset && item.value > Number(previous) && !save.prefs.reducedMotion && el.animate) {
+        el.querySelector(".collect-shape").animate([
+          { transform: "scale(1)" },
+          { transform: "translateY(-3px) scale(1.16)", offset: .32 },
+          { transform: "scale(.97)", offset: .76 },
+          { transform: "scale(1)" },
+        ], { duration: 340, easing: "ease-out" });
+      }
+    });
+  }
+
+  let previousHUD = null;
+  function updateHUD(h) {
+    // An unchanging HUD requires no layout, nodes, or HTML string assembly.
+    const old = previousHUD;
+    const magnet = Math.round(h.magnetTimer * 100 / (h.magnetDuration || 1));
+    if (old && h.mode === old.mode && h.bossPhase === old.bossPhase &&
+        h.collection === old.collection && h.hearts === old.hearts && h.formation === old.formation &&
+        h.collectionRevision === old.collectionRevision && h.hasBubbleShield === old.hasBubbleShield &&
+        h.tutHint === old.tutHint && h.tutBanner === old.tutBanner && h.swapBanner === old.swapBanner &&
+        h.victoryStory === old.victoryStory && h.victoryCollected === old.victoryCollected &&
+        h.hasCheckpoint === old.hasCheckpoint && !$("debug-panel").open) {
+      if (magnet !== old.magnet) {
+        $("buff-magnet").classList.toggle("hidden", !magnet);
+        $("buff-magnet-fill").style.width = magnet + "%";
+        old.magnet = magnet;
+      }
+      return;
+    }
+    previousHUD = h;
+    h.magnet = magnet;
+    const heartKey = h.hearts + "/" + h.maxHearts;
+    if (heartKey !== lastHearts) {
+      lastHearts = heartKey;
+      $("hud-hearts").innerHTML = renderQuarterHeartsSVG(h.hearts, h.maxHearts);
+      $("hud-hp-num").textContent = String(h.hearts);
+    }
+    $("game-hud").classList.toggle("training", h.mode === "tutorial");
+    $("btn-pause").classList.toggle("hidden", !!h.victoryWalk);
+
+    // Only rebuild a changing HUD. Most frames only move the game canvas.
+    const phaseKey = h.mode + "/" + h.bossPhase + "/" + h.formation + "/" + h.opponent?.id + "/" + h.lineupSize;
+    if (phaseKey !== lastPhase) {
+      lastPhase = phaseKey;
+      const pill = $("hud-phase-pill");
+      let label = "一阶段", phase = 1;
+      if (h.mode === "victory_walk") label = "故事展开";
+      else if (h.mode === "tutorial") label = "新手练习";
+      else if (h.opponent) {
+        label = `${h.bossPhase}/${h.lineupSize} · ${h.opponent.trait}`;
+        phase = { ink: 1, spark: 2, boulder: 3 }[h.opponent.id];
+      }
+      else if (h.bossPhase === 3) { label = "三阶段 · 墨盾"; phase = 3; }
+      else if (h.bossPhase === 2) {
+        label = h.formation === "swapped" ? "二阶段 · 绕后" : "二阶段 · 换位";
+        phase = 2;
+      }
+      pill.textContent = label;
+      pill.className = "phase-pill phase-" + phase;
+    }
+    const fresh = old?.collection !== h.collection;
+    if (fresh || old.collectionRevision !== h.collectionRevision) {
+      updateCollection(h.collection, fresh);
+    }
+    $("hud-collection").classList.toggle("hidden", h.victoryWalk);
+
+    // Buff pills
+    const magOn = magnet > 0;
+    $("buff-magnet").classList.toggle("hidden", !magOn);
+    if (magOn) {
+      const mPct = Math.max(0, Math.min(100, (h.magnetTimer / h.magnetDuration) * 100));
+      $("buff-magnet-fill").style.width = `${mPct}%`;
+    }
+    $("buff-shield").classList.toggle("hidden", !h.hasBubbleShield);
+
+    // Tutorial & Swap banners
+    const isTut = h.mode === "tutorial";
+    $("btn-skip-tutorial").classList.toggle("hidden", !isTut);
+    $("hud-tut-hint").classList.toggle("hidden", !isTut || !h.tutHint || !!h.tutBanner);
+    if ($("hud-tut-hint").textContent !== h.tutHint) $("hud-tut-hint").textContent = h.tutHint || "";
+    $("hud-tut-banner").classList.toggle("hidden", !isTut || !h.tutBanner);
+    if ($("hud-tut-banner").textContent !== h.tutBanner) $("hud-tut-banner").textContent = h.tutBanner || "";
+
+    const isWalk = !!h.victoryWalk;
+    $("btn-skip-victory").classList.toggle("hidden", !isWalk);
+    $("hud-story-bar").classList.toggle("hidden", !isWalk);
+    if (isWalk) {
+      $("story-count").textContent = `${h.victoryCollected} / ${h.victoryTotal}`;
+      $("story-text").textContent = h.victoryStory || "";
+    }
+
+    const swapOn = !!h.swapBanner && !isTut && !isWalk;
+    $("hud-swap-banner").classList.toggle("hidden", !swapOn);
+    if (swapOn && $("hud-swap-banner").textContent !== h.swapBanner) $("hud-swap-banner").textContent = h.swapBanner;
+
+    if ($("debug-panel").open) {
+      $("debug-info").textContent = `布局:${engine.layout} | 镜头:${engine.cameraScale}× | 前视:${engine.getVisibleAheadSeconds().toFixed(2)}s | 站位:${h.formation} | 阶段:${h.bossPhase} | 检查点:${h.hasCheckpoint ? "有" : "无"}`;
+    }
+  }
+
+  // -------------------- F05 胜利结算 & 本次委托重点图 --------------------
+  function renderHeatmapInto(container, job, interactive = true) {
+    container.innerHTML = "";
+    const ordered = [job.items[0], job.items[2], job.items[4], job.items[1], job.items[3], job.items[5]];
+    ordered.forEach((item) => {
+      const btn = document.createElement(interactive ? "button" : "div");
+      if (interactive) btn.type = "button";
+      const tierTxt = item.weight === 3 ? "核心" : item.weight === 2 ? "常用" : "辅助";
+      btn.className = `hm-cell hm-w${item.weight}`;
+      btn.innerHTML = `
+        ${itemIconHTML(item, "hm-sprite")}
+        <span class="hm-kind">${item.stage} · ${item.kindLabel}</span>
+        <span class="hm-name">${item.label}</span>
+        <span class="hm-weight">${item.weight} ${tierTxt}</span>
+      `;
+      if (interactive) {
+        btn.addEventListener("click", () => {
+          lastFocusedHeatmapCell = btn;
+          openDetailDrawer(item);
+        });
+      }
+      container.appendChild(btn);
+    });
+  }
+
+  function showVictory(winData) {
+    const prevStars = save.stars[winData.jobId] || 0;
+    const newStars = Math.max(prevStars, winData.tier.stars);
+    save.stars[winData.jobId] = newStars;
+    persistSave();
+
+    const rim = rimInfo(newStars);
+    $("win-stars-badge").innerHTML = starsHTML(newStars);
+    $("win-stars-badge").setAttribute("aria-label", `最佳 ${newStars} 星`);
+    $("win-badge-ring").className = `badge-ring ${rim.cls}`;
+    $("win-badge-ring").innerHTML = itemIconHTML(activeJob.items[1]);
+    $("win-badge-name").textContent = `「${activeJob.badgeName}」`;
+    $("win-badge-rim").textContent = rim.label;
+    const stats = winData.stats;
+    const records = [
+      ["本关难度", winData.tier.name], ["用时", formatTime(winData.time)],
+      ["有效命中", stats.validHits], ["完美闪避", stats.perfectDodges || 0],
+      ["受伤", stats.damageTaken], ["剩余红心", winData.heartsLeft],
+      [winData.lineup.length > 1 ? "击败首领" : "墨团怪换位", winData.lineup.length > 1 ? winData.lineup.length : stats.bossSwaps], ["检查点续跑", stats.checkpointsUsed],
+      ["磁铁吸附", stats.magnetsUsed], ["护盾挡伤", stats.shieldsBlocked],
+      ["拾取挂卡", stats.healsUsed], ["恢复红心", "+" + stats.healTotalAmount]
+    ];
+    $("win-perf-text").innerHTML = records.map(([key,value]) =>
+      `<span>${key}<b>${value}</b></span>`).join("");
+
+    const nextBtn = $("btn-win-next-tier");
+    if (winData.tier.id === "intro") {
+      nextBtn.textContent = "试试中等（2 星银边）";
+      nextBtn.onclick = () => { activeTier = data.tiers[1]; startSelectedRun(); };
+    } else if (winData.tier.id === "entry") {
+      nextBtn.textContent = "挑战高级（3 星金边）";
+      nextBtn.onclick = () => { activeTier = data.tiers[2]; startSelectedRun(); };
+    } else {
+      nextBtn.textContent = "回地图看三星荣誉";
+      nextBtn.onclick = () => { renderMap(); showScreen("screen-map"); };
+    }
+    $("win-reference").textContent = "职业内容参考 " + activeJob.source;
+    $("win-role-needs-title").textContent = activeJob.roleNeedsTitle || `${activeJob.role} · 岗位需要掌握的技能`;
+    $("win-story-summary").textContent = activeJob.storySummary || `通过这 6 项知识与工具，小满顺利完成了「${activeJob.commission}」委托！`;
+    const core = activeJob.items.filter((i) => i.weight === 3).map((i) => i.label).join("、");
+    const common = activeJob.items.filter((i) => i.weight === 2).map((i) => i.label).join("、");
+    const helper = activeJob.items.filter((i) => i.weight === 1).map((i) => i.label).join("、");
+    $("win-role-needs-tags").innerHTML = `
+      <span class="need-chip need-core">核心必备：${core}</span>
+      <span class="need-chip need-common">常用技能：${common}</span>
+      <span class="need-chip need-helper">辅助加分：${helper}</span>
+    `;
+    renderHeatmapInto($("win-heatmap"), activeJob, true);
+    showScreen("screen-victory");
+  }
+
+  // -------------------- F06 知识详情抽屉 --------------------
+  function openDetailDrawer(item) {
+    $("detail-meta").textContent = `${item.stage} · ${item.kindLabel} · 权重 ${item.weight}`;
+    const sp = $("detail-sprite");
+    if (item.sprite) { sp.src = item.sprite; sp.alt = item.label; sp.classList.remove("hidden"); }
+    else { sp.classList.add("hidden"); }
+    $("detail-title").textContent = item.label;
+    $("detail-quote").textContent = `“${item.quote}”`;
+    $("detail-desc").textContent = item.desc;
+    $("detail-exercise").textContent = item.exercise;
+    $("detail-overlay").classList.remove("hidden");
+    $("btn-close-detail").focus();
+  }
+  function closeDetailDrawer() {
+    $("detail-overlay").classList.add("hidden");
+    if (lastFocusedHeatmapCell) { lastFocusedHeatmapCell.focus(); lastFocusedHeatmapCell = null; }
+  }
+
+  // -------------------- F07 失败与续跑 --------------------
+  function showFail(failData) {
+    $("fail-title").textContent = "红心耗尽";
+    $("fail-tip").textContent = failData.reason.tip;
+    $("fail-meta").textContent = `已解锁职业卡与历史星级完整保留。本局有效命中 ${failData.stats.validHits} 次 · 受伤 ${failData.stats.damageTaken} 次 · 挂卡回血 ${failData.stats.healsUsed} 次。`;
+    const cpBtn = $("btn-fail-continue-cp");
+    if (failData.hasCheckpoint) {
+      cpBtn.textContent = engine.relay ? "从第二只继续（满 3 心）" : "从二阶段继续（满 3 心）";
+      cpBtn.classList.remove("hidden");
+    } else {
+      cpBtn.classList.add("hidden");
+    }
+    showScreen("screen-fail");
+  }
+
+  // -------------------- F08 图鉴 --------------------
+  function openGallery() {
+    const total = data.jobs.reduce((sum, job) => sum + (save.stars[job.id] || 0), 0);
+    $("gallery-title").textContent = data.jobs.every(job => save.stars[job.id]) ? "我的职业展" : "我的图鉴";
+    $("gallery-total-stars").textContent = `${total} / ${data.jobs.length * 3} 星`;
+    const list = $("gallery-list");
+    list.replaceChildren();
+    data.jobs.forEach(job => {
+      const stars = save.stars[job.id] || 0;
+      const card = document.createElement("article");
+      card.className = "card gallery-card";
+      card.innerHTML = `
+        <div class="landmark" data-job="${job.id}"></div>
+        <div class="tier-head"><h3>${job.name}</h3><span class="gallery-stars" aria-label="${stars} 星">${starsHTML(stars)}</span></div>
+        <b>${job.role}</b>
+        <p>${job.commission}</p>`;
+      if (stars && job.items.length) {
+        const rim = rimInfo(stars);
+        const badge = document.createElement("div");
+        badge.className = "badge-show";
+        badge.innerHTML = `<div class="badge-ring ${rim.cls}">${itemIconHTML(job.items[1])}</div><div><b>${job.badgeName}</b><p class="muted">${rim.label}</p></div>`;
+        card.append(badge);
+        const grid = document.createElement("div");
+        grid.className = "heatmap-grid";
+        renderHeatmapInto(grid, job);
+        card.append(grid);
+      }
+      if (job.playable) {
+        const play = document.createElement("button");
+        play.className = "btn btn-secondary";
+        play.textContent = stars ? "再跑一次" : "去见习，解锁图鉴";
+        play.onclick = () => chooseJob(job);
+        card.append(play);
+      } else {
+        const note = document.createElement("span");
+        note.className = "locked-caption";
+        note.innerHTML = icon("lock") + "筹备中";
+        card.append(note);
+      }
+      list.append(card);
+    });
+    showScreen("screen-gallery");
+  }
+
+  function applyPrefs() {
+    if (window.GameAudio) window.GameAudio.setMuted(!save.prefs.sfxOn);
+    document.querySelectorAll("[data-pref]").forEach(input => {
+      input.checked = save.prefs[input.dataset.pref];
+    });
+    document.documentElement.classList.toggle("still", save.prefs.reducedMotion);
+    $("touch-controls").classList.toggle("left-hand", save.prefs.leftHand);
+    if (engine) engine.setReducedMotion(save.prefs.reducedMotion);
+    river.sync();
+  }
+
+  function openPause() {
+    if (engine.mode !== "running" && engine.mode !== "tutorial") return;
+    const training = engine.mode === "tutorial";
+    engine.pause();
+    $("btn-restart-cp").textContent = engine.relay ? "从第二只重新开始" : "从二阶段检查点重来";
+    $("btn-restart-cp").classList.toggle("hidden", !engine.checkpoint || training);
+    $("pause-overlay").classList.remove("hidden");
+    $("btn-resume").focus();
+  }
+
+  function closePauseAndResume() {
+    $("pause-overlay").classList.add("hidden");
+    engine.resumeWithCountdown();
+    $("screen-game").focus();
+  }
+
+  async function init() {
+    if (!storageOk) $("storage-warn").classList.remove("hidden");
+    try {
+      const resp = await fetch("data/jobs.json");
+      data = await resp.json();
+    } catch (err) {
+      $("map-toast").classList.remove("hidden");
+      $("map-toast").textContent = "地图加载失败，请通过 HTTP 服务打开游戏后刷新重试。";
+      console.error(err);
+      return;
+    }
+
+    // The town does not need a full game canvas or the combat sprites.
+    let boot = null;
+    let lastRequest = 0;
+    const play = $("btn-start-run");
+    const practice = $("btn-replay-tutorial");
+    const content = play.innerHTML;
+    const bootEngine = async () => {
+      await import("./game.js");
+      engine = new window.RunnerEngine($("game-canvas"), {
+        onLayoutChange: (layout) => {
+          document.body.classList.remove("layout-web", "layout-wide", "layout-tall");
+          document.body.classList.add(`layout-${layout}`);
+        },
+        onHUD: updateHUD,
+        onWin: showVictory,
+        onFail: showFail,
+        onTutorialDone: () => openCommission(activeJob || data.jobs[0]),
+        onFreeze: (msg) => {
+          releaseAll();
+          $("pause-overlay").classList.add("hidden");
+          $("freeze-msg").textContent = msg;
+          $("freeze-overlay").classList.remove("hidden");
+        },
+        onCountdown: (n) => {
+          if (n > 0) {
+            $("countdown-num").textContent = String(n);
+            $("countdown-overlay").classList.remove("hidden");
+          } else {
+            $("countdown-overlay").classList.add("hidden");
+            $("screen-game").focus();
+          }
+        },
+      });
+      engine.setCombatConfig(data.combat);
+      engine.setReducedMotion(save.prefs.reducedMotion);
+    };
+    prepareGame = async () => {
+      const request = ++lastRequest;
+      const job = activeJob;
+      play.disabled = practice.disabled = true;
+      play.innerHTML = content;
+      const loading = setTimeout(() => {
+        if (request === lastRequest) play.textContent = "准备中…";
+      }, 180);
+      try {
+        if (!boot) boot = bootEngine().catch(error => { boot = null; throw error; });
+        await boot;
+        await engine.loadAssets(job);
+        if (request === lastRequest) play.disabled = practice.disabled = false;
+      } catch (error) {
+        console.error(error);
+        if (request === lastRequest) $("tier-hint").textContent = "资源加载失败，请返回地图后重新进站。";
+      } finally {
+        clearTimeout(loading);
+        if (request === lastRequest) play.innerHTML = content;
+      }
+    };
+
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches && (!storageOk || !localStorage.getItem(SAVE_KEY))) {
+      save.prefs.reducedMotion = true;
+    }
+    $("debug-panel").classList.toggle("hidden", new URLSearchParams(location.search).get("debug") !== "1");
+    const settings = $("pause-settings");
+    const keys = ["sfxOn", "leftHand", "reducedMotion"];
+    settings.querySelectorAll("input").forEach((el, i) => el.dataset.pref = keys[i]);
+    const copy = settings.cloneNode(true);
+    copy.removeAttribute("id");
+    copy.querySelectorAll("input").forEach(el => el.removeAttribute("id"));
+    $("home-settings").append(copy);
+    document.querySelectorAll("[data-pref]").forEach(input => {
+      input.addEventListener("change", () => {
+        save.prefs[input.dataset.pref] = input.checked;
+        applyPrefs();
+        persistSave();
+      });
+    });
+    applyPrefs();
+    renderMap();
+
+    $("btn-settings").addEventListener("click", () => showMapDialog("游戏设置", true));
+    $("map-dialog").addEventListener("close", () => river.sync());
+    $("map-dialog").addEventListener("click", e => {
+      if (e.target !== $("map-dialog")) return;
+      const rect = e.target.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) e.target.close();
+    });
+    $("btn-open-gallery").addEventListener("click", openGallery);
+    $("btn-gallery-back").addEventListener("click", () => { renderMap(); showScreen("screen-map"); });
+    $("btn-back-map-from-comm").addEventListener("click", () => { renderMap(); showScreen("screen-map"); });
+    $("btn-replay-tutorial").addEventListener("click", startStandaloneTutorial);
+    $("btn-start-run").addEventListener("click", startSelectedRun);
+    $("btn-skip-tutorial").addEventListener("click", (e) => { e.stopPropagation(); engine.skipTutorial(); });
+    $("btn-skip-victory").addEventListener("click", (e) => { e.stopPropagation(); engine.skipVictoryWalk(); });
+    $("btn-pause").addEventListener("click", (e) => { e.stopPropagation(); releaseAll(); openPause(); });
+    $("btn-resume").addEventListener("click", closePauseAndResume);
+    $("btn-freeze-resume").addEventListener("click", () => { $("freeze-overlay").classList.add("hidden"); engine.resumeWithCountdown(); });
+    $("btn-restart-cp").addEventListener("click", () => { hideAllOverlays(); engine.resumeFromCheckpoint(); });
+    $("btn-restart-full").addEventListener("click", () => { hideAllOverlays(); engine.startFormalRun(activeJob, activeTier); });
+    $("btn-pause-to-map").addEventListener("click", () => { hideAllOverlays(); engine.stopToMenu(); renderMap(); showScreen("screen-map"); });
+
+    $("btn-win-to-map").addEventListener("click", () => { renderMap(); showScreen("screen-map"); });
+    $("btn-win-replay").addEventListener("click", startSelectedRun);
+    $("btn-win-open-gallery").addEventListener("click", openGallery);
+    $("btn-fail-continue-cp").addEventListener("click", () => { showScreen("screen-game"); engine.resize(true); engine.resumeFromCheckpoint(); });
+    $("btn-fail-retry-full").addEventListener("click", () => { showScreen("screen-game"); engine.resize(true); engine.startFormalRun(activeJob, activeTier); });
+    $("btn-fail-to-map").addEventListener("click", () => { renderMap(); showScreen("screen-map"); });
+    $("btn-close-detail").addEventListener("click", closeDetailDrawer);
+    $("detail-overlay").addEventListener("click", (e) => { if (e.target === $("detail-overlay")) closeDetailDrawer(); });
+
+    function triggerOrbRipple(el) {
+      el.classList.remove("rippling");
+      void el.offsetWidth;
+      el.classList.add("rippling");
+    }
+
+    // Pointer and keyboard sources can overlap. Only release the last finger/key.
+    const stage = $("game-stage");
+    const held = new Map();
+    const actions = {
+      jump: { el: $("btn-jump"), down: () => engine.pressJump(), up: () => engine.releaseJump() },
+      slide: { el: $("btn-slide"), down: () => engine.pressSlide(), up: () => engine.releaseSlide() }
+    };
+    const playable = () => $("screen-game").classList.contains("active") &&
+      ["running", "tutorial", "victory_walk"].includes(engine.mode);
+    function hold(id, action, swipeY = null) {
+      if (held.has(id) || !playable()) return;
+      const another = Array.from(held.values()).some(input => input.action === action);
+      held.set(id, { action, swipeY });
+      if (another) return;
+      actions[action].el.classList.add("pressed");
+      triggerOrbRipple(actions[action].el);
+      actions[action].down();
+    }
+    function release(id) {
+      const input = held.get(id);
+      if (!input) return;
+      held.delete(id);
+      if (Array.from(held.values()).some(other => other.action === input.action)) return;
+      const action = actions[input.action];
+      action.el.classList.remove("pressed");
+      action.up();
+    }
+    function releaseAll() { for (const id of held.keys()) release(id); }
+    window.addEventListener("blur", releaseAll);
+    stage.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || !playable()) return;
+      const orb = e.target.closest(".orb-btn");
+      if (!orb && e.target.closest("button, details, .overlay, .drawer-overlay")) return;
+      e.preventDefault();
+      const rect = stage.getBoundingClientRect();
+      const leftSide = e.clientX - rect.left < rect.width / 2;
+      const jump = orb ? orb === actions.jump.el : leftSide === save.prefs.leftHand;
+      (orb || stage).setPointerCapture(e.pointerId);
+      hold(e.pointerId, jump ? "jump" : "slide", orb ? null : e.clientY);
+    });
+    stage.addEventListener("pointermove", e => {
+      const input = held.get(e.pointerId);
+      if (input?.action === "jump" && input.swipeY !== null && e.clientY - input.swipeY > 34) {
+        release(e.pointerId);
+        hold(e.pointerId, "slide");
+      }
+    });
+    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      window.addEventListener(name, e => release(e.pointerId));
+    }
+    for (const [name, action] of Object.entries(actions)) {
+      action.el.addEventListener("click", e => {
+        if (e.detail !== 0) return;
+        hold("access", name);
+        release("access");
+      });
+    }
+
+    window.addEventListener("keydown", e => {
+      if ($("map-dialog").open) return;
+      if (e.code === "Escape") {
+        if (e.repeat) return;
+        if (!$("detail-overlay").classList.contains("hidden")) { closeDetailDrawer(); return; }
+        if ($("screen-game").classList.contains("active")) {
+          if (engine.mode === "paused") closePauseAndResume();
+          else { releaseAll(); openPause(); }
+        } else if (!$("screen-map").classList.contains("active")) {
+          renderMap();
+          showScreen("screen-map");
+        }
+        return;
+      }
+      if (!playable() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === "Space" && e.target.closest("button, details")) return;
+      const jump = ["Space", "ArrowUp", "KeyW"].includes(e.code);
+      const slide = ["ShiftLeft", "ShiftRight", "ArrowDown", "KeyS", "KeyC"].includes(e.code);
+      if (!jump && !slide) return;
+      e.preventDefault();
+      if (!e.repeat) hold(e.code, jump ? "jump" : "slide");
+    });
+    window.addEventListener("keyup", e => release(e.code));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+
+    // Updated debug actions
+    document.querySelectorAll("[data-debug]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const act = btn.getAttribute("data-debug");
+        if (act === "curve") engine.debugSpawnCurvedAttack();
+        else if (act === "phase2") engine.debugJumpPhase(2);
+        else if (act === "phase3") engine.debugJumpPhase(3);
+        else if (act === "swap") engine.debugTriggerSwap();
+        else if (act === "magnet") engine.debugSpawnPowerup("magnet");
+        else if (act === "heal") engine.debugSpawnPowerup("heal");
+        else if (act === "hurt") engine.debugTriggerDamage();
+        else if (act === "freeze") engine.triggerFreeze("模拟横竖屏切换：已冻结当前帧，点击继续倒数 3 秒恢复。");
+        else if (act === "win") engine.debugInstantWin();
+      });
+    });
+
+    function onResize() {
+      const playing = $("screen-game").classList.contains("active");
+      if (engine && playing) engine.resize(false);
+      else {
+        const { innerWidth: w, innerHeight: h } = window;
+        const layout = w < 760 && h > w ? "tall" : h < 520 ? "wide" : "web";
+        document.body.classList.remove("layout-web", "layout-wide", "layout-tall");
+        document.body.classList.add("layout-" + layout);
+        river.sync();
+      }
+    }
+    onResize();
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", () => setTimeout(onResize, 120));
+    document.addEventListener("visibilitychange", () => {
+      river.sync();
+      if (document.hidden && engine && (engine.mode === "running" || engine.mode === "tutorial")) openPause();
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

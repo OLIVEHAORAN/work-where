@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+
+<g stroke="#243a52" stroke-width="3.2" fill="#fff4db">
+<defs><g id="piece" transform="rotate(14 50 50)"><rect x="15" y="30" width="70" height="53" rx="7" fill="#7facbc"/><rect x="15" y="30" width="70" height="47" rx="4" fill="#d7f2f2"/><rect x="13" y="17" width="74" height="23" rx="9" fill="#ff7351"/><path d="M22 24H63" fill="none" stroke="#ffc797" stroke-width="4"/><path d="M27 69V77M39 65V77M51 69V77M63 65V77M75 69V77" fill="none" stroke="#243a52" stroke-width="4"/><path d="M26 44H46L24 64Z" fill="white" stroke="none"/></g></defs>
+<use href="#piece" stroke="#fffaf0" stroke-width="9"/>
+<use href="#piece"/>
+</g>
+</svg>
