@@ -17,18 +17,25 @@
   const SLIDE_MAX_DUR = 1.25;
   const ATTACK_LAUNCH_DELAY = 0.35;
 
+  // Bright enamel, midtone, rim, dark stroke. Same sequence as the phase pill.
+  const PHASE_PAINT = [
+    ["#91ffe6","#1dd3ae","#038174","#084f58"],
+    ["#ffe17d","#ff8d36","#de4828","#913827"],
+    ["#f6beff","#bd71ff","#763ce0","#552485"]
+  ];
+
   const ASSET_MANIFEST = {
     bay: "assets/ui/summer-bay.webp",
     quay: "assets/ui/waterfront.webp",
-    heroRun1: "assets/hero/run1.png",
-    heroRun2: "assets/hero/run2.png",
-    heroJump: "assets/hero/jump.png",
-    heroStumble: "assets/hero/stumble.png",
-    bossIdle: "assets/boss/idle.png",
-    bossCharge: "assets/boss/charge.png",
-    bossHit: "assets/boss/hit.png",
-    powerMagnet: "assets/props/power_magnet.png",
-    powerShield: "assets/props/power_shield.png",
+    heroRun1: "assets/hero/run1.webp",
+    heroRun2: "assets/hero/run2.webp",
+    heroJump: "assets/hero/jump.webp",
+    heroStumble: "assets/hero/stumble.webp",
+    bossIdle: "assets/boss/idle.webp",
+    bossCharge: "assets/boss/charge.webp",
+    bossHit: "assets/boss/hit.webp",
+    powerMagnet: "assets/props/power_magnet.webp",
+    powerShield: "assets/props/power_shield.webp",
     powerBoost: "assets/props/power_boost.svg",
   };
 
@@ -190,6 +197,7 @@
       this.padBoostTimer = 0;
       this.portalRingTimer = 0;
       this.bossHitRingTimer = 0;
+      this.phaseFlare = 0;
       this.boostTrail = [];
       this.boostTrailTick = 0;
       this.hasBubbleShield = false;
@@ -544,6 +552,7 @@
       this.bossIndex = cp.bossIndex;
       this.boss = this.lineup[this.bossIndex];
       this.bossPhase = cp.phase;
+      this.phaseFlare = 0;
       this.bossState = "float"; this.bossHitFlash = this.bossHideTimer = this.bossStateTimer = 0;
       this.bossKnockX = this.swapBannerTimer = this.entryTime = 0;
       this.magnetTimer = cp.magnet; this.hasBubbleShield = cp.shield;
@@ -750,6 +759,7 @@
           this.spawnParticles(this.bossScreenX, this.groundScreenY - 90 * this.cameraScale, this.boss.color, 23, "confetti");
           this.boss = this.lineup[++this.bossIndex];
           this.bossPhase = this.bossIndex + 1;
+          this.phaseFlare = .95;
           this.bossState = "float";
           this.bossHpTrail = this.bossHp;
           this.bossHitFlash = this.bossKnockX = this.bossStateTimer = 0;
@@ -766,15 +776,16 @@
       const next = this.getTargetPhase();
       if (next > this.bossPhase) {
         this.bossPhase = next;
+        this.phaseFlare = .95;
         if (window.GameAudio) window.GameAudio.phaseShift();
         if (!this.reducedMotion) this.shake = 0.45;
         if (next === 2) {
-          this.swapBannerText = "二阶段！墨团怪绕后躲藏 · 小满加速冲前！";
+          this.swapBannerText = "二阶段 · 留意身后的攻击";
           this.swapBannerTimer = 2.8;
           if (!this.savedPhase2Checkpoint) this.savePhaseCheckpoint();
           this.triggerSwap(true);
         } else if (next === 3) {
-          this.swapBannerText = `三阶段狂暴！双层墨盾减伤 · 每次命中 -${this.getPhase3Damage()} HP`;
+          this.swapBannerText = `三阶段 · 墨盾开启，每击扣 ${this.getPhase3Damage()} 点`;
           this.swapBannerTimer = 3.2;
           this.spawnParticles(this.bossScreenX, this.groundScreenY - 90 * this.cameraScale, "#C77DFF", 22, "star");
           this.triggerSwap(false);
@@ -1093,6 +1104,7 @@
       // Boost countdown + safe exit grace + soft afterimage trail
       if (this.padBoostTimer > 0) this.padBoostTimer = Math.max(0, this.padBoostTimer - dt);
       if (this.portalRingTimer > 0) this.portalRingTimer = Math.max(0, this.portalRingTimer - dt);
+      if (this.phaseFlare > 0) this.phaseFlare = Math.max(0, this.phaseFlare - dt);
       if (this.bossHitRingTimer > 0) this.bossHitRingTimer = Math.max(0, this.bossHitRingTimer - dt);
       if (this.boostTimer > 0) {
         this.boostTimer = Math.max(0, this.boostTimer - dt);
@@ -1638,8 +1650,8 @@
         this.stats.validHits++;
         this.recalcBossHp();
         this.addFloatText(
-          this.bossScreenX + (Math.random() - 0.5) * 32,
-          by - 96 * Math.max(0.9, this.cameraScale),
+          this.bossScreenX + (this.formation === "swapped" ? 1 : -1) * 94 * this.cameraScale,
+          by - 38 * this.cameraScale,
           isPhase3 ? `-${dealt} 墨盾` : `-${dealt}`,
           isPhase3 ? "#E0AAFF" : "#FFD454",
           isPhase3 ? 17 : 20
@@ -1886,7 +1898,9 @@
       const s = this.cameraScale;
       const gy = this.groundScreenY;
       const px = this.playerScreenX;
-      const bx = this.bossScreenX + this.bossKnockX;
+      // Constrain only the sprite on narrow screens. Attack physics stay unchanged.
+      const margin = (this.relay ? 73 : 70 + 5 * (this.bossPhase - 1)) * s;
+      const bx = Math.max(margin, Math.min(w - margin, this.bossScreenX + this.bossKnockX));
       const now = performance.now() * 0.001;
       const parallax = this.reducedMotion ? 0 : this.distance;
 
@@ -1989,6 +2003,9 @@
       // Diagonal striped hazard warning lane
       if (this.activeWarning) this.drawWarning(ctx, px, bx, gy, s, this.activeWarning, now);
 
+      // Draw behind pickups and moving projectiles to keep their lanes readable.
+      if (this.mode !== "victory_walk") this.drawBoss(ctx, bx, gy - 90 * s, s, now);
+
       // Sound wave rings from flying megaphone
       for (const sr of this.soundRings) {
         ctx.save();
@@ -2011,7 +2028,7 @@
       for (const it of this.items) if (!it.collected) this.drawItemSticker(ctx, px + it.x * s, gy - it.y * s, s, it.seg);
       for (const hl of this.heals) if (!hl.collected) this.drawHealCard(ctx, px + hl.x * s, gy - hl.y * s, s);
       for (const pw of this.powerups) if (!pw.collected) this.drawPowerup(ctx, px + pw.x * s, gy - pw.y * s, s, pw.type);
-      for (const a of this.attacks) if (!a.resolved) this.drawAttack(ctx, px, gy, s, a, now);
+      for (const a of this.attacks) if (!a.resolved && !(a.delay > 0)) this.drawAttack(ctx, px, gy, s, a, now);
 
       // Dropped story skill loot stickers during victory_walk!
       if (this.mode === "victory_walk") {
@@ -2099,9 +2116,6 @@
       // Hero 小满 (walks rightward during victory_walk!) & Boss 墨团怪
       const drawPx = this.mode === "victory_walk" ? px + this.victoryPlayerOffsetX : px;
       this.drawPlayer(ctx, drawPx, gy - this.playerY * s, s, now);
-      if (this.mode !== "victory_walk") {
-        this.drawBoss(ctx, bx, gy - 90 * s, s, now);
-      }
 
       // Paper airplanes with bold glowing golden curved throw arc (Ref 5!)
       for (const pl of this.planes) {
@@ -2629,30 +2643,28 @@
     drawBoss(ctx, x, y, s, now) {
       if (this.bossState === "disperse") return;
       ctx.save();
-      const floatY = Math.sin(now * 4) * 9 * s;
-      const hideAlpha = this.bossHideTimer > 0 ? 0.3 : 1;
-      ctx.translate(x, y + floatY);
-
-      // Phase 3 DOUBLE counter-rotating purple/gold ink shield rune rings!
-      if (!this.relay && this.bossPhase === 3) {
-        ctx.save(); ctx.rotate(now * 2.4);
-        ctx.strokeStyle = "#C77DFF"; ctx.lineWidth = 4.5 * s; ctx.setLineDash([14 * s, 8 * s]);
-        ctx.beginPath(); ctx.arc(0, 0, 62 * s, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-        ctx.save(); ctx.rotate(-now * 3.1);
-        ctx.strokeStyle = "#FFD454"; ctx.lineWidth = 2.8 * s; ctx.setLineDash([6 * s, 10 * s]);
-        ctx.beginPath(); ctx.arc(0, 0, 52 * s, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-      }
-
-      ctx.globalAlpha = hideAlpha;
+      const floatY = this.reducedMotion ? 0 : Math.sin(now * 3.4) * 5 * s;
+      const palette = PHASE_PAINT[this.bossPhase - 1];
       const entering = this.reducedMotion ? 0 : this.entryTime / .46;
-      const phaseScale = this.relay ? this.boss.size * (1 - .35 * entering) : this.bossPhase === 3 ? 1.15 : this.bossPhase === 2 ? 1.07 : 1.0;
-      if (this.relay && this.bossState === "charge") {
-        const r = (this.reducedMotion ? 55 : 54 + 3 * Math.sin(now * 15)) * s;
-        ctx.strokeStyle = "#fff7c2"; ctx.lineWidth = 8 * s;
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = this.boss.color; ctx.lineWidth = 4 * s; ctx.stroke();
+      const phaseScale = this.relay ? this.boss.size * (1 - .3 * entering) : 1 + .065 * (this.bossPhase - 1);
+      const radius = 65 * s * phaseScale;
+      ctx.translate(x, y + floatY);
+      ctx.globalAlpha = this.bossHideTimer > 0 ? .35 : 1;
+      const charge = this.bossState === "charge";
+      if (charge || (!this.relay && this.bossPhase === 3)) {
+        const shielded = !this.relay && this.bossPhase === 3;
+        const spin = this.reducedMotion ? 0 : now;
+        ctx.save();
+        ctx.rotate(spin * 1.35);
+        ctx.beginPath(); ctx.arc(0, 0, radius + s * (3 + Math.sin(spin * 9) * 2), 0, Math.PI * 2);
+        ctx.strokeStyle = "#fffae8"; ctx.lineWidth = 6 * s; ctx.stroke();
+        ctx.lineWidth = 3.5 * s; ctx.strokeStyle = shielded ? palette[1] : "#ff6741"; ctx.stroke();
+        if (shielded) {
+          ctx.setLineDash([13 * s, 9 * s]);
+          ctx.strokeStyle = "#ffe98a"; ctx.lineWidth = 2.5 * s;
+          ctx.beginPath(); ctx.arc(0, 0, radius + 9 * s, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
       }
       const hitScale = this.bossState === "hit" ? 0.89 : this.bossState === "charge" ? 1.08 : 1.0;
       ctx.scale(phaseScale * hitScale, phaseScale * hitScale);
@@ -2663,7 +2675,7 @@
 
       if (this.boss.id !== "ink") img = this.assets[this.boss.id];
       if (img) {
-        const tw = 112 * s;
+        const tw = 130 * s;
         const th = tw * (img.height / img.width);
         // Flip to face player when swapped to left!
         ctx.save();
@@ -2690,45 +2702,75 @@
         ctx.globalAlpha = Math.max(0, 1 - hf * 0.85);
         ctx.strokeStyle = "#FFD454";
         ctx.lineWidth = (5.2 - hf * 2) * Math.max(0.85, s);
-        ctx.beginPath(); ctx.arc(x, y + floatY, (64 + hf * 18) * Math.max(0.85, s), 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y + floatY, radius + (4 + hf * 17) * s, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
 
-      // In-world realtime Boss health bar above head
       if (this.mode !== "tutorial") {
-        ctx.save();
-        const barW = 112 * Math.max(0.86, s);
-        const barH = 12 * Math.max(0.86, s);
-        // Keep the only Boss meter visible during swaps and knockback.
-        const barX = Math.max(barW / 2 + 6, Math.min(this.viewportW - barW / 2 - 6, x));
-        const bxLeft = barX - barW / 2;
-        const byTop = y + floatY - 72 * Math.max(0.9, s);
-        const hp = Math.max(0, this.bossHp - this.boss.floor);
-        const hpRatio = hp / this.boss.max;
-        const trailRatio = Math.min(1, Math.max(0, this.bossHpTrail - this.boss.floor) / this.boss.max);
-        const p3R = this.getPhase3Ratio();
-
-        ctx.fillStyle = "#15364A";
-        ctx.beginPath(); ctx.roundRect(bxLeft - 3, byTop - 3, barW + 6, barH + 6, 7); ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(bxLeft, byTop, barW, barH);
-        ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bxLeft, byTop, barW * trailRatio, barH);
-        ctx.fillStyle = this.relay ? this.boss.color : this.bossPhase === 3 ? "#C77DFF" : this.bossPhase === 2 ? "#F4A261" : "#E95530";
-        ctx.fillRect(bxLeft, byTop, barW * hpRatio, barH);
-        ctx.fillStyle = "#15364A";
-        if (!this.relay) {
-          ctx.fillRect(bxLeft + barW * this.combat.phase2Ratio, byTop, 2, barH);
-          ctx.fillRect(bxLeft + barW * p3R, byTop, 2, barH);
-        }
-
-        ctx.font = `900 ${Math.round(11.5 * Math.max(0.9, s))}px "Microsoft YaHei", Arial, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.strokeStyle = "#FFF4D6"; ctx.lineWidth = 3;
-        const pTxt = this.relay ? `${this.boss.name}  ${hp}/${this.boss.max}` : this.bossPhase === 3 ? `墨盾三阶段 (-${this.getPhase3Damage()})` : this.bossPhase === 2 ? "二阶段·换位" : "墨团怪";
-        ctx.strokeText(pTxt, barX, byTop - 8);
-        ctx.fillStyle = this.bossPhase === 3 ? "#6D28D9" : "#15364A";
-        ctx.fillText(pTxt, barX, byTop - 8);
-        ctx.restore();
+        this.drawBossMeter(ctx, x, y + floatY * .4, s, palette);
       }
+    }
+
+    drawBossMeter(ctx, x, y, s, palette) {
+      const compact = this.viewportH < 370 || this.layout === "tall";
+      const width = compact ? 108 : 140;
+      const height = compact ? 10 : 13;
+      const left = Math.round(Math.max(10, Math.min(this.viewportW - width - 10, x - width / 2)));
+      const top = Math.max(this.layout === "tall" ? 150 : 70,
+        Math.round(y - (this.relay ? 79 : 76 + (this.bossPhase - 1) * 6) * s - height));
+      const hp = Math.max(0, this.bossHp - this.boss.floor);
+      const filled = width * hp / this.boss.max;
+      const trail = Math.min(width, width * (this.bossHpTrail - this.boss.floor) / this.boss.max);
+      const flash = this.reducedMotion ? 0 : this.phaseFlare / .95;
+      ctx.save();
+      ctx.translate(left, top);
+      // A cream keyline stays visible against both sky and shop roofs.
+      ctx.fillStyle = "#153647";
+      ctx.strokeStyle = "#fff8dc";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(-3,-3,width + 6,height + 6,height / 2 + 3);
+      ctx.fill(); ctx.stroke();
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(0,0,width,height,height / 2); ctx.clip();
+      ctx.fillStyle = "#233b51"; ctx.fillRect(0,0,width,height);
+      if (this.bossPhase > 1) {
+        ctx.fillStyle = palette[2] + "55";
+        ctx.fillRect(0,0,width,height);
+      }
+      ctx.fillStyle = "#fff0b4"; ctx.fillRect(0,0,trail,height);
+      const enamel = ctx.createLinearGradient(0,0,0,height);
+      enamel.addColorStop(0,palette[0]); enamel.addColorStop(.42,palette[1]); enamel.addColorStop(1,palette[2]);
+      ctx.fillStyle = enamel; ctx.fillRect(0,0,filled,height);
+      ctx.fillStyle = "#ffffff8a"; ctx.fillRect(0,1,filled,1.5);
+      if (filled > 1 && filled < width) {
+        ctx.fillStyle = "#fffce5"; ctx.fillRect(filled - 1.6,0,1.6,height);
+      }
+      if (flash > 0) {
+        const pos = (1 - flash) * (width + 35);
+        ctx.fillStyle = "#ffffffa6"; ctx.beginPath();
+        ctx.moveTo(pos,0);ctx.lineTo(pos-18,0);ctx.lineTo(pos-26,height);ctx.lineTo(pos-8,height);ctx.fill();
+      }
+      if (!this.relay) {
+        for (const ratio of [this.getPhase3Ratio(), this.combat.phase2Ratio]) {
+          const at = Math.round(ratio * width);
+          ctx.fillStyle = "#123346bc"; ctx.fillRect(at-1,0,2,height);
+          ctx.fillStyle = "#ffffff90"; ctx.fillRect(at+1,0,1,height);
+        }
+      }
+      ctx.restore();
+      ctx.font = '900 ' + (compact ? 12 : 14) + 'px "Microsoft YaHei", sans-serif';
+      ctx.textBaseline = "bottom";
+      ctx.textAlign = "center"; ctx.lineJoin = "round";
+      const title = this.boss.name + "  " + hp + "/" + this.boss.max;
+      ctx.strokeStyle = "#fff9e6"; ctx.lineWidth = 3.5; ctx.strokeText(title,width/2,-6,width);
+      ctx.fillStyle = palette[3]; ctx.fillText(title,width/2,-6,width);
+      if (flash > 0) {
+        ctx.globalAlpha = flash;
+        ctx.lineWidth = 2; ctx.strokeStyle = palette[0];
+        const pad = 5 + (1 - flash) * 8;
+        ctx.beginPath();ctx.roundRect(-pad,-pad,width + pad*2,height + pad*2,height/2+pad);ctx.stroke();
+      }
+      ctx.restore();
     }
 
     drawObstacle(ctx, x, gy, s, ob) {

@@ -1,6 +1,6 @@
 {
-  "version": "0.9.7-boost-clarity",
-  "updatedAt": "2026-12-29",
+  "version": "0.9.8-coast",
+  "updatedAt": "2026-12-30",
   "combat": {
     "normalDamage": 10,
     "magnetRadius": 300,
@@ -10,7 +10,7 @@
       {
         "id": "ink",
         "name": "墨团怪",
-        "sprite": "assets/boss/idle.png",
+        "sprite": "assets/boss/idle.webp",
         "trait": "轻击",
         "weight": 8,
         "hit": 0.5,
@@ -251,7 +251,7 @@
         {
           "id": "teacher_k1",
           "code": "K1",
-          "sprite": "assets/props/teacher_k1.png",
+          "sprite": "assets/props/teacher_k1.webp",
           "stage": "邀请参与",
           "stageIndex": 0,
           "kind": "knowledge",
@@ -269,7 +269,7 @@
         {
           "id": "teacher_t1",
           "code": "T1",
-          "sprite": "assets/props/teacher_t1.png",
+          "sprite": "assets/props/teacher_t1.webp",
           "stage": "邀请参与",
           "stageIndex": 0,
           "kind": "tool",
@@ -287,7 +287,7 @@
         {
           "id": "teacher_k2",
           "code": "K2",
-          "sprite": "assets/props/teacher_k2.png",
+          "sprite": "assets/props/teacher_k2.webp",
           "stage": "一起读图",
           "stageIndex": 1,
           "kind": "knowledge",
@@ -305,7 +305,7 @@
         {
           "id": "teacher_t2",
           "code": "T2",
-          "sprite": "assets/props/teacher_t2.png",
+          "sprite": "assets/props/teacher_t2.webp",
           "stage": "一起读图",
           "stageIndex": 1,
           "kind": "tool",
@@ -323,7 +323,7 @@
         {
           "id": "teacher_k3",
           "code": "K3",
-          "sprite": "assets/props/teacher_k3.png",
+          "sprite": "assets/props/teacher_k3.webp",
           "stage": "回顾活动",
           "stageIndex": 2,
           "kind": "knowledge",
@@ -341,7 +341,7 @@
         {
           "id": "teacher_t3",
           "code": "T3",
-          "sprite": "assets/props/teacher_t3.png",
+          "sprite": "assets/props/teacher_t3.webp",
           "stage": "回顾活动",
           "stageIndex": 2,
           "kind": "tool",
@@ -360,10 +360,10 @@
       "art": {
         "building": "assets/ui/sunny-school.webp",
         "cover": "assets/ui/storytime.webp",
-        "low": "assets/hazards/atk_blocks.png",
-        "high": "assets/hazards/atk_megaphone.png",
-        "box": "assets/hazards/obs_box.png",
-        "heal": "assets/props/heal_card.png"
+        "low": "assets/hazards/atk_blocks.webp",
+        "high": "assets/hazards/atk_megaphone.webp",
+        "box": "assets/hazards/obs_box.webp",
+        "heal": "assets/props/heal_card.webp"
       },
       "guide": [
         "积木",

@@ -5,21 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>工作去哪儿 · 海风镇见习日</title>
   <meta name="theme-color" content="#1a96c0" />
-  <link rel="icon" href="assets/props/teacher_t2.png" />
-  <link rel="preload" href="data/jobs.json" as="fetch" crossorigin />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="assets/ui/book.svg" />
+  <link rel="preload" href="data/jobs.json" as="fetch" crossorigin fetchpriority="high" />
+  <link rel="stylesheet" href="css/style.css" fetchpriority="high" />
+  <script src="js/ui.js" defer fetchpriority="high"></script>
+  <script src="js/audio.js" async></script>
 </head>
 <body>
-  <!-- 轻量首屏加载遮罩，地图与数据就绪后自动淡出 -->
-  <div id="boot-loader" class="boot-loader" aria-live="polite" role="status">
-    <div class="boot-plane" aria-hidden="true">
-      <svg viewBox="0 0 64 48" width="58" height="44">
-        <path d="M58 6L6 25l19 6 7 13 8-9 12 6z" fill="#fff8e1" stroke="#15364a" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M25 31L58 6M32 44l-7-13" stroke="#1a96c0" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
-    </div>
-    <p class="boot-text">正在前往海风镇…</p>
-  </div>
   <div id="storage-warn" class="banner-warn hidden" role="status">
     当前浏览器不支持本地存储，本次进度仅当次有效。
   </div>
@@ -45,30 +37,25 @@
   <!-- F01 海风镇，图与站牌共用同一坐标系 -->
   <section id="screen-map" class="screen active" aria-label="海风镇三站职业地图">
     <div class="coast" aria-hidden="true">
-      <img id="coast-img" src="assets/ui/coast-wide.webp" alt="" fetchpriority="high" />
-      <script>
-        (function () {
-          var w = window.innerWidth, h = window.innerHeight, r = w / Math.max(1, h);
-          var img = document.getElementById("coast-img");
-          img.src = r <= 0.9 ? "assets/ui/coast-tall.webp"
-            : (w >= 480 && r >= 0.73 && r <= 1.4) ? "assets/ui/coast-square.webp"
-            : "assets/ui/coast-wide.webp";
-        })();
-      </script>
+      <picture>
+        <source media="(min-width:480px) and (min-aspect-ratio:73/100) and (max-aspect-ratio:7/5)" srcset="assets/ui/coast-square.webp" />
+        <source media="(max-aspect-ratio:9/10)" srcset="assets/ui/coast-tall.webp" />
+        <img id="coast-img" loading="lazy" fetchpriority="low" src="assets/ui/coast-wide.webp" alt="" decoding="async" />
+      </picture>
       <canvas id="river" width="1" height="1"></canvas>
     </div>
     <div class="waves" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <header class="map-head">
       <div class="profile">
-        <div class="avatar"><img decoding="async" src="assets/ui/storytime.webp" alt="" /></div>
+        <div class="avatar"><img width="64" height="64" decoding="async" src="assets/ui/storytime.webp" alt="" /></div>
         <div><b>见习生小满</b><span><svg class="star-on" aria-hidden="true"><use href="#star"/></svg><strong id="earned">0</strong><small id="available">/ 9</small></span></div>
       </div>
-      <button id="btn-open-gallery" type="button" aria-label="我的图鉴" class="map-tool"><img decoding="async" src="assets/props/teacher_t2.png" alt="" /><span>我的图鉴</span></button>
+      <button id="btn-open-gallery" type="button" aria-label="我的图鉴" class="map-tool"><img decoding="async" src="assets/ui/book.svg" alt="" /><span>我的图鉴</span></button>
       <button id="btn-settings" class="map-tool" type="button" aria-label="设置" aria-haspopup="dialog">
         <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5"><circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="12" stroke-dasharray="5.3 4.125"/></g></svg>
       </button>
     </header>
-    <h1 class="wordmark"><img src="assets/ui/wordmark.webp" alt="工作去哪儿" fetchpriority="high" /></h1>
+    <h1 class="wordmark"><span aria-hidden="true">工作去哪儿</span><img decoding="async" src="assets/ui/wordmark.webp" alt="工作去哪儿" fetchpriority="auto" /></h1>
     <nav id="map-nodes" aria-label="选择见习地点"></nav>
     <div class="map-footer">
       <button type="button" id="btn-play" class="launch" disabled>
@@ -109,11 +96,11 @@
           <p id="tier-hint"></p>
         </div>
         <div class="field-guide" aria-label="跑酷提示">
-          <span><img loading="lazy" src="assets/hazards/atk_blocks.png" alt="积木" />跳过积木</span>
-          <span><img loading="lazy" src="assets/hazards/atk_megaphone.png" alt="喇叭" />滑铲躲避</span>
-          <span><img loading="lazy" src="assets/props/heal_card.png" alt="挂卡" />恢复红心</span>
-          <span><img loading="lazy" src="assets/props/power_magnet.png" alt="磁铁" />吸取道具</span>
-          <span><img loading="lazy" decoding="async" src="assets/props/power_shield.png" alt="泡泡" />抵挡一次</span>
+          <span><img loading="lazy" src="assets/hazards/atk_blocks.webp" alt="积木" />跳过积木</span>
+          <span><img loading="lazy" src="assets/hazards/atk_megaphone.webp" alt="喇叭" />滑铲躲避</span>
+          <span><img loading="lazy" src="assets/props/heal_card.webp" alt="挂卡" />恢复红心</span>
+          <span><img loading="lazy" src="assets/props/power_magnet.webp" alt="磁铁" />吸取道具</span>
+          <span><img loading="lazy" decoding="async" src="assets/props/power_shield.webp" alt="泡泡" />抵挡一次</span>
           <span><img loading="lazy" decoding="async" src="assets/props/power_boost.svg" alt="冲刺" />极速冲刺</span>
         </div>
       </div>
@@ -144,17 +131,17 @@
             <span id="hud-phase-pill" class="phase-pill phase-1">一阶段</span>
             <button id="btn-skip-victory" class="btn btn-primary btn-sm hidden" type="button">看结算</button>
             <button id="btn-skip-tutorial" class="btn btn-ghost btn-sm hidden" type="button">跳过</button>
-            <button id="btn-pause" class="btn-icon btn-icon-gold" type="button" aria-label="暂停游戏">❚❚</button>
+            <button id="btn-pause" class="btn-icon btn-icon-gold" type="button" aria-label="暂停游戏"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.7"/><rect x="14" y="4" width="5" height="16" rx="1.7"/></svg></button>
           </div>
         </div>
 
         <!-- 状态加成条：磁铁倒计时 / 护盾泡泡 -->
         <div class="hud-buffs" id="hud-buffs">
           <div id="buff-magnet" class="buff-pill buff-magnet hidden">
-            <span><img loading="lazy" src="assets/props/power_magnet.png" alt="" />磁铁</span>
+            <span><img loading="lazy" src="assets/props/power_magnet.webp" alt="" />磁铁</span>
             <div class="buff-bar"><div id="buff-magnet-fill" class="buff-bar-fill"></div></div>
           </div>
-          <div id="buff-shield" class="buff-pill buff-shield hidden"><img loading="lazy" src="assets/props/power_shield.png" alt="" />护盾 ×1</div>
+          <div id="buff-shield" class="buff-pill buff-shield hidden"><img loading="lazy" src="assets/props/power_shield.webp" alt="" />护盾 ×1</div>
           <div id="buff-boost" class="buff-pill buff-boost hidden">
             <span><img loading="lazy" src="assets/props/power_boost.svg" alt="" />极速冲刺</span>
             <div class="buff-bar"><div id="buff-boost-fill" class="buff-bar-fill"></div></div>
@@ -176,21 +163,25 @@
         <button id="btn-slide" class="orb-btn orb-slide" type="button" aria-label="滑铲躲避空中攻击">
           <span class="orb-sheen" aria-hidden="true"></span>
           <span class="orb-ripple" aria-hidden="true"></span>
-          <svg class="orb-silhouette" viewBox="0 0 64 64" width="42" height="42" aria-hidden="true">
-            <circle cx="24" cy="21" r="6.8" fill="#ffffff" />
-            <path d="M22 30.5c-4.2 3.2-7.5 8.5-7.8 11.4-.3 2.5 1.8 4.4 4.3 4.3l13.2-.4 14.8 4.3c2.4.7 4.9-.7 5.5-3.1.6-2.3-.8-4.7-3.1-5.4L34.5 37l-3.8-6.4c-1.8-3-6.1-3.1-8.7-.1z" fill="#ffffff" />
-            <path d="M12 46.5h15c1.8 0 3.2 1.4 3.2 3.2s-1.4 3.2-3.2 3.2H12c-1.8 0-3.2-1.4-3.2-3.2s1.4-3.2 3.2-3.2z" fill="rgba(255,255,255,0.75)" />
-            <path d="M9 28l9-2M7 35l8-1" stroke="rgba(255,255,255,0.72)" stroke-width="2.6" stroke-linecap="round" />
+          <svg class="orb-silhouette" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <circle cx="18" cy="17" r="6.5" stroke="none" fill="currentColor"/>
+            <path d="M22 28L32 42" stroke-width="11"/>
+            <path d="M21 28L14 35L11 43M24 29L37 29L43 24" stroke-width="6"/>
+            <path d="M31 42L43 37L55 45M32 44L56 45" stroke-width="7"/>
+            <path d="M7 53H51M3 27H11M4 33H8" opacity=".8" stroke-width="3"/>
+            <path d="M46 11L52 17L58 11" stroke-width="3.5"/>
           </svg>
           <span class="orb-label">滑铲</span><kbd>↓ / S</kbd>
         </button>
         <button id="btn-jump" class="orb-btn orb-jump" type="button" aria-label="跳跃与连点二段跳">
           <span class="orb-sheen" aria-hidden="true"></span>
           <span class="orb-ripple" aria-hidden="true"></span>
-          <svg class="orb-silhouette" viewBox="0 0 64 64" width="42" height="42" aria-hidden="true">
-            <circle cx="38" cy="15.5" r="6.5" fill="#ffffff" />
-            <path d="M35 23.5c-2.8-.6-6.2.8-8.2 3.2l-6.4 6.6c-1.5 1.6-1.4 4.1.2 5.6 1.6 1.4 4 1.3 5.5-.2l4.4-4.5 2.4 5.5-7.4 6.8c-1.7 1.6-1.8 4.2-.2 5.9 1.6 1.6 4.2 1.6 5.9 0l8.8-8.3 2.5 5.6c.9 2.1 3.3 3 5.4 2.1 2.1-.9 3-3.3 2.1-5.4l-4.7-11.2 5.8-4.7c1.7-1.4 1.9-3.9.5-5.6-1.4-1.7-3.9-1.9-5.6-.5l-6.5 5.2-1.5-3.4c-.3-.7-1-1.3-1-1.7z" fill="#ffffff" />
-            <path d="M13 20l4-6 4 6M13 28l4-6 4 6" stroke="rgba(255,255,255,0.85)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+          <svg class="orb-silhouette" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <circle cx="35" cy="13" r="6.5" stroke="none" fill="currentColor"/>
+            <path d="M33 25L26 37" stroke-width="11"/>
+            <path d="M32 24L45 22L52 11M31 25L20 29L16 38" stroke-width="6"/>
+            <path d="M26 37L38 34L47 45M26 37L20 49L8 49" stroke-width="7.4"/>
+            <path d="M7 17L13 11L19 17M7 25L13 19L19 25" stroke-width="3.4"/>
           </svg>
           <span class="orb-label">二段跳</span><kbd>空格 / ↑</kbd>
         </button>
@@ -270,7 +261,7 @@
       <div class="result-layout">
         <div class="card perf-card" id="win-perf-card">
           <div class="badge-show" id="win-badge-show">
-            <div class="badge-ring" id="win-badge-ring"><img loading="lazy" src="assets/props/teacher_t1.png" alt="" /></div>
+            <div class="badge-ring" id="win-badge-ring"><img loading="lazy" src="assets/props/teacher_t1.webp" alt="" /></div>
             <div>
               <h3 id="win-badge-name">「故事伙伴」</h3>
               <p id="win-badge-rim" class="muted">素边基础徽章</p>
@@ -312,7 +303,7 @@
   <section id="screen-fail" class="screen" aria-label="挑战失败">
     <main class="fail-main">
       <div class="card fail-card">
-        <img class="retry-hero" src="assets/hero/stumble.png" alt="" />
+        <img loading="lazy" class="retry-hero" src="assets/hero/stumble.webp" alt="" />
         <h2 id="fail-title">红心耗尽</h2>
         <p id="fail-tip" class="fail-tip"></p>
         <p id="fail-meta" class="muted"></p>
@@ -359,8 +350,5 @@
     </div>
   </div>
 
-  <script src="js/audio.js"></script>
-  <script src="js/river.js"></script>
-  <script src="js/ui.js"></script>
 </body>
 </html>

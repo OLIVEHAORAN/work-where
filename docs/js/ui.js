@@ -18,7 +18,8 @@
   let activeTier = null;
   let engine = null;
   let prepareGame;
-  const river = new window.TownRiver(document.getElementById("river"));
+  let river;
+  let cancelLaunch = () => {};
   let lastFocusedHeatmapCell = null;
   let lastHearts = "", lastPhase = "";
 
@@ -61,18 +62,6 @@
     }
   }
 
-  function syncCoastSource() {
-    const img = $("coast-img");
-    if (!img) return;
-    const w = window.innerWidth, h = window.innerHeight, r = w / Math.max(1, h);
-    const want = r <= 0.9 ? "assets/ui/coast-tall.webp"
-      : (w >= 480 && r >= 0.73 && r <= 1.4) ? "assets/ui/coast-square.webp"
-      : "assets/ui/coast-wide.webp";
-    if (img.getAttribute("src") !== want) {
-      img.setAttribute("src", want);
-    }
-  }
-
   function showScreen(screenId) {
     document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
     // Free the hidden high-DPI drawing surface. Sprites remain cached for retries.
@@ -80,8 +69,8 @@
     if (screenId !== "screen-game" && canvas.width > 1) canvas.width = canvas.height = 1;
     const screen = $(screenId);
     screen.classList.add("active");
-    if (screenId === "screen-map") syncCoastSource();
-    river.sync();
+    if (screenId !== "screen-commission") cancelLaunch();
+    river?.sync();
     screen.tabIndex = -1;
     screen.focus({ preventScroll: true });
     document.body.scrollTop = 0;
@@ -181,9 +170,6 @@
       const earned = save.stars[job.id] || 0;
       const unlocked = job.playable && isJobUnlocked(job);
       const isFrontier = unlocked && job.id === frontier.id;
-      const beaconText = !isFrontier ? "" : earned === 0
-        ? (job.order === 1 ? "🚩 起点 · 点这里" : job.order === 2 ? "🚩 下一站 · 出发" : "🚩 最终站 · 出发")
-        : "";
       const node = document.createElement("button");
       node.type = "button";
       node.dataset.job = job.id;
@@ -196,7 +182,7 @@
       node.innerHTML = `
         <span class="building-hit"></span>
         <span class="sign">
-          ${beaconText ? `<span class="route-beacon" aria-hidden="true">${beaconText}</span>` : ""}
+
           <span class="star-row">${starsHTML(earned)}</span>
           <span class="medallion"><span class="keycap">${icon(unlocked ? "play" : "lock")}</span></span>
           <span class="station"><i class="station-num">${job.order}</i>${job.name}</span>
@@ -205,9 +191,8 @@
       nodes.append(node);
     }
     $("btn-play").disabled = !target;
-    $("btn-play").querySelector("span").textContent = (save.stars[target.id] || 0) === 0
-      ? `从「${target.name}」出发`
-      : `前往「${target.name}」`;
+    $("btn-play").querySelector("span").textContent = (save.stars[target.id] || 0) ? "再次出发" : "开始见习";
+    $("btn-play").setAttribute("aria-label", "出发前往" + target.name);
     $("btn-play").onclick = () => chooseJob(target);
   }
 
@@ -232,7 +217,7 @@
     $("home-settings").classList.toggle("hidden", !settings);
     $("station-preview").classList.toggle("hidden", settings);
     $("map-dialog").showModal();
-    river.sync();
+    river?.sync();
   }
 
   // F02. Only update selected values to preserve keyboard focus.
@@ -422,7 +407,7 @@
       else if (h.mode === "tutorial") label = "新手练习";
       else if (h.opponent) {
         label = `${h.bossPhase}/${h.lineupSize} · ${h.opponent.trait}`;
-        phase = { ink: 1, spark: 2, boulder: 3 }[h.opponent.id];
+        phase = h.bossPhase;
       }
       else if (h.bossPhase === 3) { label = "三阶段 · 墨盾"; phase = 3; }
       else if (h.bossPhase === 2) {
@@ -642,7 +627,7 @@
     document.documentElement.classList.toggle("still", save.prefs.reducedMotion);
     $("touch-controls").classList.toggle("left-hand", save.prefs.leftHand);
     if (engine) engine.setReducedMotion(save.prefs.reducedMotion);
-    river.sync();
+    river?.sync();
   }
 
   function openPause() {
@@ -669,13 +654,17 @@
       save = structuredClone(DEFAULT_SAVE);
       activeJob = null; activeTier = null;
     }
-    syncCoastSource();
+
     try {
       const resp = await fetch("data/jobs.json");
+      if (!resp.ok) throw new Error("jobs " + resp.status);
       data = await resp.json();
     } catch (err) {
       $("map-toast").classList.remove("hidden");
-      $("map-toast").textContent = "地图加载失败，请通过 HTTP 服务打开游戏后刷新重试。";
+      $("map-toast").textContent = "地图数据加载失败，请检查网络后重试";
+      $("btn-play").disabled = false;
+      $("btn-play").querySelector("span").textContent = "重新加载";
+      $("btn-play").onclick = () => location.reload();
       console.error(err);
       return;
     }
@@ -716,27 +705,59 @@
       engine.setCombatConfig(data.combat);
       engine.setReducedMotion(save.prefs.reducedMotion);
     };
-    prepareGame = async () => {
-      const request = ++lastRequest;
-      const job = activeJob;
-      play.disabled = practice.disabled = true;
-      play.innerHTML = content;
-      const loading = setTimeout(() => {
-        if (request === lastRequest) play.textContent = "准备中…";
-      }, 180);
-      try {
-        if (!boot) boot = bootEngine().catch(error => { boot = null; throw error; });
-        await boot;
-        await engine.loadAssets(job);
-        if (request === lastRequest) play.disabled = practice.disabled = false;
-      } catch (error) {
-        console.error(error);
-        if (request === lastRequest) $("tier-hint").textContent = "资源加载失败，请返回地图后重新进站。";
-      } finally {
-        clearTimeout(loading);
-        if (request === lastRequest) play.innerHTML = content;
-      }
+    // Warm-up and manual selection share the same in-flight pack, but a new
+    // selection never waits for unrelated items in another station's pack.
+    const packs = new Map();
+    function ensureAssets(job) {
+      if (packs.has(job.id)) return packs.get(job.id);
+      if (!boot) boot = bootEngine().catch(error => { boot = null; throw error; });
+      const task = boot.then(() => engine.loadAssets(job)).catch(error => {
+        packs.delete(job.id);
+        throw error;
+      });
+      packs.set(job.id, task);
+      return task;
+    }
+    prepareGame = () => {
+      cancelLaunch();
+      ensureAssets(activeJob).catch(() => {}); // Manual tap retries failed files.
     };
+    const practiceText = practice.textContent;
+    cancelLaunch = () => {
+      lastRequest++;
+      play.disabled = practice.disabled = false;
+      play.innerHTML = content;
+      practice.textContent = practiceText;
+      for (const el of [play, practice]) el.removeAttribute("aria-busy");
+    };
+    async function launch(training) {
+      const button = training ? practice : play;
+      if (button.disabled || !activeJob) return;
+      window.GameAudio?.unlock();
+      const request = ++lastRequest;
+      play.disabled = practice.disabled = true;
+      const timer = setTimeout(() => {
+        if (request !== lastRequest) return;
+        button.setAttribute("aria-busy", "true");
+        button.textContent = "准备出发…";
+      }, 100);
+      try {
+        await ensureAssets(activeJob);
+      } catch (error) {
+        if (request === lastRequest) {
+          cancelLaunch();
+          button.textContent = "点击重试";
+        }
+        console.warn("关卡素材未就绪", error);
+        return;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (request !== lastRequest || !$("screen-commission").classList.contains("active")) return;
+      if (document.hidden) { cancelLaunch(); return; }
+      if (training) startStandaloneTutorial();
+      else startSelectedRun();
+    }
 
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches && (!storageOk || !localStorage.getItem(SAVE_KEY))) {
       save.prefs.reducedMotion = true;
@@ -759,26 +780,20 @@
     applyPrefs();
     renderMap();
 
-    // Fast boot splash dismissal once map DOM & active hero image finish decoding (1.6s cap)
-    const loader = $("boot-loader");
-    const dismissLoader = () => { if (loader) loader.classList.add("done"); };
-    const heroImg = document.querySelector(".coast img");
-    const waitHero = heroImg && heroImg.decode ? heroImg.decode().catch(() => {}) : Promise.resolve();
-    Promise.race([waitHero, new Promise((r) => setTimeout(r, 1600))]).then(() => {
-      dismissLoader();
-      // Idle-preload engine & frontier station assets so tapping "出发" feels instant
+    requestAnimationFrame(() => {
       const warm = () => {
-        const fj = getFrontierJob();
-        if (!boot && fj) {
-          boot = bootEngine().then(() => engine.loadAssets(fj)).catch(() => { boot = null; });
+        if (!document.hidden && $("screen-map").classList.contains("active")) {
+          ensureAssets(getFrontierJob()).catch(() => {});
         }
       };
-      if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1400 });
-      else setTimeout(warm, 900);
+      if (!navigator.connection?.saveData) {
+        if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 850 });
+        else setTimeout(warm, 300);
+      }
     });
 
     $("btn-settings").addEventListener("click", () => showMapDialog("游戏设置", true));
-    $("map-dialog").addEventListener("close", () => river.sync());
+    $("map-dialog").addEventListener("close", () => river?.sync());
     $("map-dialog").addEventListener("click", e => {
       if (e.target !== $("map-dialog")) return;
       const rect = e.target.getBoundingClientRect();
@@ -787,8 +802,8 @@
     $("btn-open-gallery").addEventListener("click", openGallery);
     $("btn-gallery-back").addEventListener("click", () => { renderMap(); showScreen("screen-map"); });
     $("btn-back-map-from-comm").addEventListener("click", () => { renderMap(); showScreen("screen-map"); });
-    $("btn-replay-tutorial").addEventListener("click", startStandaloneTutorial);
-    $("btn-start-run").addEventListener("click", startSelectedRun);
+    $("btn-replay-tutorial").addEventListener("click", () => launch(true));
+    $("btn-start-run").addEventListener("click", () => launch(false));
     $("btn-skip-tutorial").addEventListener("click", (e) => { e.stopPropagation(); engine.skipTutorial(); });
     $("btn-skip-victory").addEventListener("click", (e) => { e.stopPropagation(); engine.skipVictoryWalk(); });
     $("btn-pause").addEventListener("click", (e) => { e.stopPropagation(); releaseAll(); openPause(); });
@@ -922,24 +937,41 @@
 
     function onResize() {
       const playing = $("screen-game").classList.contains("active");
-      syncCoastSource();
+
       if (engine && playing) engine.resize(false);
       else {
         const { innerWidth: w, innerHeight: h } = window;
         const layout = w < 760 && h > w ? "tall" : h < 520 ? "wide" : "web";
         document.body.classList.remove("layout-web", "layout-wide", "layout-tall");
         document.body.classList.add("layout-" + layout);
-        river.sync();
+        river?.sync();
       }
     }
     onResize();
     window.addEventListener("resize", onResize);
     window.addEventListener("orientationchange", () => setTimeout(onResize, 120));
     document.addEventListener("visibilitychange", () => {
-      river.sync();
+      river?.sync();
       if (document.hidden && engine && (engine.mode === "running" || engine.mode === "tutorial")) openPause();
     });
   }
 
-  document.addEventListener("DOMContentLoaded", init);
+  const logo = document.querySelector(".wordmark img");
+  const showLogo = () => logo.parentNode.classList.add("loaded");
+  if (logo.complete && logo.naturalWidth) showLogo();
+  else logo.addEventListener("load", showLogo, { once: true });
+  const coast = $("coast-img");
+  const water = () => {
+    coast.classList.add("ready");
+    import("./river.js").then(() => {
+      river = new window.TownRiver($("river"));
+      river.sync();
+    }).catch(() => {});
+  }; // Keep the still illustration when water is unavailable.
+  if (coast.complete && coast.naturalWidth) water();
+  else coast.addEventListener("load", water, { once: true });
+  document.querySelector('script[src="js/audio.js"]').addEventListener("load", () => {
+    window.GameAudio?.setMuted(!save.prefs.sfxOn);
+  });
+  init();
 })();
