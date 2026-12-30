@@ -155,21 +155,28 @@
   function getFrontierJob() {
     const ordered = [...data.jobs].sort((a, b) => a.order - b.order);
     const unlocked = ordered.filter((j) => j.playable && isJobUnlocked(j));
-    return unlocked.find((j) => (save.stars[j.id] || 0) === 0) || unlocked[unlocked.length - 1] || ordered[0];
+    return (
+      unlocked.find((j) => (save.stars[j.id] || 0) === 0) ||
+      unlocked.find((j) => (save.stars[j.id] || 0) < 3) ||
+      unlocked[0] ||
+      ordered[0]
+    );
   }
 
-  // F01. Each station follows the route sequentially with an unmistakable start beacon.
+  // F01. Each station follows the route sequentially with clear visual state separation.
   function renderMap() {
     const nodes = $("map-nodes");
     nodes.replaceChildren();
-    $("earned").textContent = data.jobs.reduce((sum, job) => sum + (save.stars[job.id] || 0), 0);
-    $("available").textContent = "/ " + data.jobs.length * 3;
+    const totalEarned = data.jobs.reduce((sum, job) => sum + (save.stars[job.id] || 0), 0);
+    const totalAvail = data.jobs.length * 3;
+    $("earned").textContent = totalEarned;
+    $("available").textContent = "/ " + totalAvail;
     const frontier = getFrontierJob();
     const target = frontier;
     for (const job of [...data.jobs].sort((a, b) => a.order - b.order)) {
       const earned = save.stars[job.id] || 0;
       const unlocked = job.playable && isJobUnlocked(job);
-      const isFrontier = unlocked && job.id === frontier.id;
+      const isFrontier = unlocked && job.id === frontier.id && (earned === 0 || totalEarned < totalAvail);
       const node = document.createElement("button");
       node.type = "button";
       node.dataset.job = job.id;
@@ -178,7 +185,7 @@
       if (earned > 0) cls.push("cleared-node");
       node.className = cls.join(" ");
       const prev = getPrevJob(job);
-      node.setAttribute("aria-label", `第 ${job.order} 站 ${job.name}，${job.role}，已获 ${earned} 星，${unlocked ? (isFrontier && earned === 0 ? "当前起点，点击出发" : "选择难度") : `未解锁，需先通关${prev ? prev.name : "上一站"}`}`);
+      node.setAttribute("aria-label", `第 ${job.order} 站 ${job.name}，${job.role}，已获 ${earned} 星，${unlocked ? (isFrontier && earned === 0 ? "当前前沿站点，点击出发" : "选择难度") : `未解锁，需先通关${prev ? prev.name : "上一站"}`}`);
       node.innerHTML = `
         <span class="building-hit"></span>
         <span class="sign">
@@ -191,8 +198,16 @@
       nodes.append(node);
     }
     $("btn-play").disabled = !target;
-    $("btn-play").querySelector("span").textContent = (save.stars[target.id] || 0) ? "再次出发" : "开始见习";
-    $("btn-play").setAttribute("aria-label", "出发前往" + target.name);
+    const targetEarned = target ? (save.stars[target.id] || 0) : 0;
+    const playLabel = !target
+      ? "开始见习"
+      : targetEarned === 0
+        ? (totalEarned === 0 ? `出发 · ${target.name}` : `下一站 · ${target.name}`)
+        : totalEarned < totalAvail
+          ? `继续冲星 · ${target.name}`
+          : `重温 · ${target.name}`;
+    $("btn-play").querySelector("span").textContent = playLabel;
+    $("btn-play").setAttribute("aria-label", playLabel);
     $("btn-play").onclick = () => chooseJob(target);
   }
 
@@ -236,7 +251,8 @@
       `).join("") + '</div>';
     const cp = tier.checkpoints.length ? (count > 1 ? "首只后可续跑" : "二阶段可续跑") : "一命通关";
     const foes = count === 1 ? `墨团怪 ${tier.totalHp} 血` : `随机出战 ${count} 只`;
-    $("tier-hint").textContent = `${foes}  ·  挂卡 ${tier.healLabel} 心  ·  ${cp}`;
+    const healName = activeJob.heal?.name || "挂卡";
+    $("tier-hint").textContent = `${foes}  ·  ${healName} ${tier.healLabel} 心  ·  ${cp}`;
   }
 
   function openCommission(job) {
@@ -470,6 +486,7 @@
       const tierTxt = item.weight === 3 ? "核心" : item.weight === 2 ? "常用" : "辅助";
       btn.className = `hm-cell hm-w${item.weight}`;
       btn.innerHTML = `
+        ${interactive ? '<span class="hm-more" aria-hidden="true">详情 ›</span>' : ""}
         ${itemIconHTML(item, "hm-sprite")}
         <span class="hm-kind">${item.stage} · ${item.kindLabel}</span>
         <span class="hm-name">${item.label}</span>

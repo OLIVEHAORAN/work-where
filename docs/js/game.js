@@ -29,7 +29,12 @@
     quay: "assets/ui/waterfront.webp",
     heroRun1: "assets/hero/run1.webp",
     heroRun2: "assets/hero/run2.webp",
+    heroRun3: "assets/hero/run3.webp",
+    heroJumpRise: "assets/hero/jump_rise.webp",
     heroJump: "assets/hero/jump.webp",
+    heroJumpFall: "assets/hero/jump_fall.webp",
+    heroSlide1: "assets/hero/slide1.webp",
+    heroSlide2: "assets/hero/slide2.webp",
     heroStumble: "assets/hero/stumble.webp",
     bossIdle: "assets/boss/idle.webp",
     bossCharge: "assets/boss/charge.webp",
@@ -219,6 +224,7 @@
       this.slidePending = false;
       this.slideDustTimer = 0;
       this.skidMarks = [];
+      this.lastRunStep = -1;
 
       // Victory walk finale (Boss disperses -> 6 skills land -> hero walks & collects -> F05)
       this.victoryWalkTimer = 0;
@@ -348,7 +354,7 @@
       if (this.layout === "tall") {
         this.cameraScale = 0.72;
         this.groundScreenY = Math.round(h * 0.64);
-        this.playerScreenX = w * (0.16 + (0.54 - 0.16) * t);
+        this.playerScreenX = w * (0.16 + (0.46 - 0.16) * t);
         this.bossScreenX = w * (0.86 + (0.14 - 0.86) * t);
       } else {
         this.cameraScale = 1.0;
@@ -985,7 +991,7 @@
       const phase = Math.random();
       const mockAtk = { pattern, startLogicX, phase };
       const playerCrossY = this.evalAttackPos(mockAtk, 1.0).y;
-      const advice = type === "high" ? "↓ 滑铲钻过 / ↑↑ 二段跳" : "↑ 跳跃躲开";
+      const advice = type === "high" ? "↓ 滑铲" : "↑ 跳跃";
 
       this.activeWarning = {
         type, pattern, side, startLogicX, phase, advice,
@@ -1200,6 +1206,15 @@
       if (this.jumpBuffer > 0) this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
       if (this.onGround) {
         this.coyoteTimer = COYOTE_TIME;
+        if (this.slideTimer <= 0 && this.stumbleTimer <= 0) {
+          const runStep = Math.floor(this.distance / 28) % 4;
+          if (runStep !== this.lastRunStep) {
+            this.lastRunStep = runStep;
+            if ((runStep === 1 || runStep === 3) && !this.reducedMotion) {
+              this.spawnParticles(this.playerScreenX - 6 * this.cameraScale, this.groundScreenY - 2, "#FFF4D6", 2, "dust");
+            }
+          }
+        }
       } else {
         this.playerVy -= GRAVITY * dt;
         this.playerY += this.playerVy * dt;
@@ -1222,7 +1237,7 @@
       }
 
       // Smooth visual tilt interpolation (18/s)
-      const targetTilt = this.stumbleTilt + (!this.onGround ? Math.max(-0.18, Math.min(0.2, -this.playerVy * 0.00038)) : 0);
+      const targetTilt = this.stumbleTilt + (!this.onGround ? Math.max(-0.10, Math.min(0.13, -this.playerVy * 0.00024)) : 0);
       this.visualTilt += (targetTilt - this.visualTilt) * Math.min(1, dt * 18);
 
       if (this.mode === "tutorial") this.stepTutorial(dt);
@@ -1495,7 +1510,7 @@
           const startLogicX = (this.bossScreenX - this.playerScreenX) / this.cameraScale;
           this.activeWarning = {
             type: ev.attackType, pattern: pat, side: "right", startLogicX, phase: 0,
-            advice: ev.attackType === "low" ? "↑ 跳跃 / ↑↑ 二段跳" : "↓ 滑铲钻过！",
+            advice: ev.attackType === "low" ? "↑ 跳跃" : "↓ 滑铲",
             timer: 1.5, maxTimer: 1.5, arrowReady: false,
           };
           this.bossState = "charge"; this.bossStateTimer = 1.2; if (window.GameAudio) window.GameAudio.warning();
@@ -1634,6 +1649,11 @@
       this.spawnParticles(this.bossScreenX, by, isPhase3 ? "#E0AAFF" : "#FFD454", 8, "star");
 
       if (pl.isTut) {
+        const tutSeg = this.bossSegments[pl.segIdx];
+        if (tutSeg && tutSeg.hpLeft > 10) {
+          tutSeg.hpLeft = Math.max(10, tutSeg.hpLeft - 10);
+          this.recalcBossHp();
+        }
         this.addFloatText(this.bossScreenX, by - 40, "-10 命中！", "#FFD454", 16);
         return;
       }
@@ -2372,11 +2392,11 @@
       }
 
       if (warn.advice) {
-        ctx.font = `900 ${Math.round(13 * Math.max(0.88, s))}px "Microsoft YaHei", Arial, sans-serif`;
+        ctx.font = `900 ${Math.round(14 * Math.max(0.9, s))}px "Microsoft YaHei", Arial, sans-serif`;
         ctx.textAlign = "center";
-        ctx.strokeStyle = "#15364A"; ctx.lineWidth = 4;
-        const advX = px + (warn.side === "left" ? -12 : 96) * s;
-        const advY = Math.max(92, Math.min(gy - 132 * s, cy - 34 * s));
+        ctx.strokeStyle = "#15364A"; ctx.lineWidth = 4.2;
+        const advX = Math.max(54, Math.min(this.viewportW - 54, px + (warn.side === "left" ? -56 : 112) * s));
+        const advY = Math.max(82, Math.min(gy - 138 * s, cy - 42 * s));
         ctx.strokeText(warn.advice, advX, advY);
         ctx.fillStyle = "#FFD454";
         ctx.fillText(warn.advice, advX, advY);
@@ -2405,9 +2425,13 @@
       ctx.save();
       ctx.translate(x, y);
 
-      // Soft ground contact shadow
-      ctx.fillStyle = "rgba(21,54,74,0.22)";
-      ctx.beginPath(); ctx.ellipse(0, Math.min(0, this.playerY * s) + 2, 24 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill();
+      // Ground contact shadow stays anchored on the ground deck and shrinks dynamically with jump height
+      const shadowScale = Math.max(0.42, 1 - this.playerY / 230);
+      const shadowW = (this.slideTimer > 0 ? 32 : 23) * s * shadowScale;
+      ctx.fillStyle = `rgba(21,54,74,${(0.24 * shadowScale).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, this.playerY * s + 2, shadowW, 5.8 * s * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
 
       // Magnet aura ring
       if (this.magnetTimer > 0) {
@@ -2440,31 +2464,84 @@
 
       if (this.invincible > 0 && Math.floor(this.invincible * 12) % 2 === 0) ctx.globalAlpha = 0.45;
 
-      const airTilt = !this.onGround ? Math.max(-0.18, Math.min(0.2, -this.playerVy * 0.00038)) : 0;
-      const runBob = this.onGround && this.stumbleTimer <= 0 && this.slideTimer <= 0 ? Math.abs(Math.sin(this.distance * 0.06)) * -4 * s : 0;
-      ctx.translate(0, runBob);
+      // Uniform reference height keeps Xiaoman's head size 100% consistent across Run, Jump, and Slide!
+      const HERO_REF_H = 244;
+      const baseScale = (94 * s) / HERO_REF_H;
 
-      // True 2.5D shaded low-profile sliding Xiaoman (replaces squashed cardboard pose!)
+      // 1. Hand-drawn dynamic 2-frame low ground SLIDE (replaces geometric cardboard figure!)
       if (this.slideTimer > 0) {
-        this.drawHeroSlide25D(ctx, s, now);
+        const slideImg = (!this.reducedMotion && Math.floor(this.slideDuration / 0.095) % 2 === 1)
+          ? (this.assets.heroSlide2 || this.assets.heroSlide1)
+          : (this.assets.heroSlide1 || this.assets.heroSlide2);
+        // Low-height cyan slipstream lines behind scarf showing clear duck corridor
+        ctx.strokeStyle = "rgba(139, 232, 255, 0.82)";
+        ctx.lineWidth = 2.8 * s;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-30 * s, -34 * s); ctx.lineTo(-72 * s, -34 * s);
+        ctx.moveTo(-22 * s, -20 * s); ctx.lineTo(-60 * s, -20 * s);
+        ctx.moveTo(-32 * s, -6 * s); ctx.lineTo(-78 * s, -6 * s);
+        ctx.stroke();
+        if (slideImg) {
+          const easeIn = Math.min(1, this.slideDuration / 0.065);
+          const slideTilt = -0.20 * easeIn;
+          const sc = baseScale * 0.90;
+          const tw = slideImg.width * sc;
+          const th = slideImg.height * sc;
+          ctx.translate(0, 3 * s);
+          ctx.rotate(slideTilt);
+          ctx.scale(this.squashX, this.squashY);
+          ctx.drawImage(slideImg, -tw * 0.48, -th + 3 * s, tw, th);
+        } else {
+          this.drawHeroSlide25D(ctx, s, now);
+        }
         ctx.restore();
         return;
       }
 
-      // Smoothly lerped tilt & double-jump graceful spin
-      ctx.rotate(this.visualTilt + this.airFlipAngle);
-      ctx.scale(this.squashX, this.squashY);
-
-      // Select hand-drawn sprite!
+      // 2. Select dynamic sprite & stride-synced physics across Stumble / Jump 3-phase / 4-beat Run Cycle
       let img = null;
-      if (this.stumbleTimer > 0) img = this.assets.heroStumble;
-      else if (!this.onGround) img = this.assets.heroJump;
-      else img = (Math.floor(this.distance / 34) % 2 === 0) ? this.assets.heroRun1 : this.assets.heroRun2;
+      let bobY = 0;
+      let strideLean = 0;
+      if (this.stumbleTimer > 0) {
+        img = this.assets.heroStumble;
+      } else if (!this.onGround) {
+        if (this.airFlipTimer > 0) {
+          img = this.assets.heroJump;
+        } else if (this.playerVy > 115) {
+          img = this.assets.heroJumpRise || this.assets.heroJump;
+        } else if (this.playerVy < -115) {
+          img = this.assets.heroJumpFall || this.assets.heroJump;
+        } else {
+          img = this.assets.heroJump;
+        }
+      } else {
+        const runStep = Math.floor(this.distance / 28) % 4;
+        const cycle = [this.assets.heroRun1, this.assets.heroRun2, this.assets.heroRun3 || this.assets.heroRun1, this.assets.heroRun2];
+        img = cycle[runStep] || this.assets.heroRun1;
+        if (!this.reducedMotion) {
+          bobY = [-4.5, 1.0, -3.0, 1.0][runStep] * s;
+          strideLean = [0.04, 0.0, 0.06, 0.015][runStep] + (this.boostTimer > 0 ? 0.065 : 0);
+        }
+      }
+
+      ctx.translate(0, bobY);
 
       if (img) {
-        const targetH = 92 * s;
-        const targetW = targetH * (img.width / img.height);
-        ctx.drawImage(img, -targetW * 0.52, -targetH + 6 * s, targetW, targetH);
+        const tw = img.width * baseScale;
+        const th = img.height * baseScale;
+        if (!this.onGround) {
+          // Rotate around center of mass (torso) instead of feet so jumps & double-jump flips feel truly airborne!
+          const pivotY = -th * 0.48;
+          ctx.translate(0, pivotY);
+          ctx.rotate(this.visualTilt + this.airFlipAngle);
+          ctx.scale(this.squashX, this.squashY);
+          ctx.drawImage(img, -tw * 0.50, -th * 0.52 + 4 * s, tw, th);
+        } else {
+          ctx.rotate(this.visualTilt + strideLean);
+          ctx.scale(this.squashX, this.squashY);
+          ctx.drawImage(img, -tw * 0.50, -th + 6 * s, tw, th);
+        }
       } else {
         ctx.fillStyle = "#E95530";
         ctx.fillRect(-14 * s, -54 * s, 28 * s, 54 * s);
@@ -2706,9 +2783,7 @@
         ctx.restore();
       }
 
-      if (this.mode !== "tutorial") {
-        this.drawBossMeter(ctx, x, y + floatY * .4, s, palette);
-      }
+      this.drawBossMeter(ctx, x, y + floatY * .4, s, palette);
     }
 
     drawBossMeter(ctx, x, y, s, palette) {
