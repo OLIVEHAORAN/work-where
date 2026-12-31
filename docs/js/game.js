@@ -279,6 +279,7 @@
       this.powerups = [];
       this.speedPads = [];
       this.planes = [];
+      this.flyingPickups = [];
       this.floatTexts = [];
       this.particles = [];
       this.shockwaves = [];
@@ -544,7 +545,7 @@
       this.stumbleTimer = 0;
       this.speedMult = 1.0;
       this.playerY = 0; this.playerVy = 0; this.onGround = true;
-      this.items = []; this.obstacles = []; this.attacks = []; this.heals = []; this.powerups = []; this.speedPads = []; this.planes = [];
+      this.items = []; this.obstacles = []; this.attacks = []; this.heals = []; this.powerups = []; this.speedPads = []; this.planes = []; this.flyingPickups = [];
       this.pickupChain = 0; this.lastPickup = -10; this.fishAge = this.splashAge = 10;
       this.activeWarning = null; this.pendingDoubleAttack = null;
       this.killShotLocked = false; this.failReason = null;
@@ -693,7 +694,7 @@
         const py = this.groundScreenY - this.playerY * this.cameraScale;
         this.shockwaves.push({ x: px, y: py, r: 8 * this.cameraScale, life: 0.24, maxLife: 0.24, color: "#5BBFDC", speed: 120 });
         this.spawnParticles(px, py, "#FFD454", 8, "star");
-        this.addFloatText(px, py - 74 * this.cameraScale, "二段跳!", "#5BBFDC", 14);
+        this.addFloatText(px, py - 74 * this.cameraScale, "二段跳!", "#5BBFDC", 14, "hero", true);
         if (window.GameAudio && window.GameAudio.doubleJump) window.GameAudio.doubleJump();
       } else {
         this.spawnParticles(this.playerScreenX, this.groundScreenY - 4, "#FFF4D6", 7, "dust");
@@ -817,14 +818,43 @@
     }
 
     rand(min, max) { return min + Math.random() * (max - min); }
-    addFloatText(sx, sy, text, color = "#FFF4D6", size = 15) {
+    addFloatText(sx, sy, text, color = "#FFF4D6", size = 15, zone = "other", cosmetic = false) {
+      if (zone === "hero") {
+        // Keep the threat zone in front of Xiaoman clean: suppress decorative text while a warning is active.
+        if (cosmetic && this.activeWarning) return;
+        this.floatTexts = this.floatTexts.filter((ft) => ft.zone !== "hero");
+        sx = Math.max(46, Math.min(sx, this.playerScreenX - 8 * this.cameraScale));
+      }
       let y = sy;
       for (const ft of this.floatTexts) {
         if (Math.abs(ft.sx - sx) < 62 && Math.abs(ft.sy - y) < 24) {
           y = ft.sy - 26;
         }
       }
-      this.floatTexts.push({ sx, sy: y, text, color, size, life: FLOAT_TEXT_DUR, maxLife: FLOAT_TEXT_DUR });
+      this.floatTexts.push({ sx, sy: y, text, color, size, zone, life: FLOAT_TEXT_DUR, maxLife: FLOAT_TEXT_DUR, pop: 0 });
+    }
+
+    addBossDamageFloat(sx, sy, dealt, isPhase3, isTut = false) {
+      for (const ft of this.floatTexts) {
+        if (ft.kind === "boss_dmg" && ft.isTut === !!isTut && (this.time - ft.createdAt) <= 0.30) {
+          ft.amount += dealt;
+          ft.text = isTut ? `-${ft.amount} 命中！` : (isPhase3 ? `-${ft.amount} 墨盾` : `-${ft.amount}`);
+          ft.life = FLOAT_TEXT_DUR;
+          ft.createdAt = this.time;
+          ft.size = Math.min(24, (isPhase3 ? 18 : 21) + (ft.amount >= 20 ? 2 : 0));
+          ft.pop = 0.16;
+          ft.sy = Math.min(ft.sy, sy);
+          return;
+        }
+      }
+      const text = isTut ? `-${dealt} 命中！` : (isPhase3 ? `-${dealt} 墨盾` : `-${dealt}`);
+      const color = isPhase3 ? "#E0AAFF" : "#FFD454";
+      const size = isTut ? 17 : (isPhase3 ? 18 : 21);
+      this.floatTexts.push({
+        sx, sy, text, color, size, zone: "boss", kind: "boss_dmg",
+        amount: dealt, createdAt: this.time, isTut: !!isTut,
+        life: FLOAT_TEXT_DUR, maxLife: FLOAT_TEXT_DUR, pop: 0.14,
+      });
     }
 
     spawnParticles(screenX, screenY, color, count = 10, kind = "spark") {
@@ -1121,7 +1151,7 @@
         }
         if (this.boostTimer === 0) {
           this.invincible = Math.max(this.invincible, 0.55);
-          this.addFloatText(this.playerScreenX, this.groundScreenY - 92, "冲刺结束", "#8BD3BB", 14);
+          this.addFloatText(this.playerScreenX, this.groundScreenY - 92, "冲刺结束", "#8BD3BB", 14, "hero");
         }
       }
       this.boostTrail.forEach((tr) => { tr.x -= curSpeed * this.cameraScale * dt * 0.65; tr.life -= dt; });
@@ -1301,8 +1331,26 @@
       }
 
       // Update VFX pools
-      this.floatTexts.forEach((ft) => { ft.life -= dt; ft.sy -= 34 * dt; });
+      this.floatTexts.forEach((ft) => {
+        ft.life -= dt;
+        ft.sy -= 34 * dt;
+        if (ft.pop > 0) ft.pop = Math.max(0, ft.pop - dt);
+      });
       this.floatTexts = this.floatTexts.filter((ft) => ft.life > 0);
+      if (this.flyingPickups.length) {
+        const keep = [];
+        for (const fp of this.flyingPickups) {
+          fp.t += dt;
+          if (fp.t >= fp.dur) {
+            this.spawnParticles(fp.targetX, fp.targetY, fp.boosted ? "#69E0F7" : "#FFD454", 4, "star");
+            if (window.GameAudio) window.GameAudio.pickup();
+            if (this.cb.onSlotArrive) this.cb.onSlotArrive(fp.segIdx);
+          } else {
+            keep.push(fp);
+          }
+        }
+        this.flyingPickups = keep;
+      }
       this.shockwaves.forEach((sw) => { sw.life -= dt; sw.r += (sw.speed || 175) * dt; });
       this.shockwaves = this.shockwaves.filter((sw) => sw.life > 0);
       this.soundRings.forEach((sr) => { sr.life -= dt; sr.r += 95 * dt; });
@@ -1330,7 +1378,7 @@
           if (pw.type === "magnet") {
             this.magnetTimer = this.getMagnetDuration();
             this.stats.magnetsUsed++;
-            this.addFloatText(this.playerScreenX, this.groundScreenY - 96, "磁铁吸附！", "#5BBFDC", 17);
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 96, "磁铁吸附！", "#5BBFDC", 17, "hero");
             if (window.GameAudio) window.GameAudio.magnet();
             this.spawnParticles(this.playerScreenX, this.groundScreenY - 40, "#5BBFDC", 14, "star");
           } else if (pw.type === "boost") {
@@ -1340,7 +1388,7 @@
             this.stumbleTilt = 0;
             this.dashWindTimer = Math.max(this.dashWindTimer, this.boostTimer);
             this.stats.boostsUsed = (this.stats.boostsUsed || 0) + 1;
-            this.addFloatText(this.playerScreenX, this.groundScreenY - 102, "⚡ 极速冲刺！", "#FFE866", 19);
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 102, "⚡ 极速冲刺！", "#FFE866", 19, "hero");
             if (window.GameAudio && window.GameAudio.boost) window.GameAudio.boost();
             this.spawnParticles(this.playerScreenX, this.groundScreenY - 40, "#FFD454", 12, "star");
             this.shockwaves.push({ x: this.playerScreenX, y: this.groundScreenY - 36 * this.cameraScale, r: 16, life: 0.36, maxLife: 0.36, color: "#69E0F7", speed: 220 });
@@ -1354,7 +1402,7 @@
             }
           } else {
             this.hasBubbleShield = true;
-            this.addFloatText(this.playerScreenX, this.groundScreenY - 96, "护盾泡泡！", "#8BD3BB", 17);
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 96, "护盾泡泡！", "#8BD3BB", 17, "hero");
             if (window.GameAudio) window.GameAudio.heal();
             this.spawnParticles(this.playerScreenX, this.groundScreenY - 40, "#8BD3BB", 12, "spark");
           }
@@ -1372,11 +1420,11 @@
             this.hearts = Math.round((this.hearts + gain) * 100) / 100;
             this.stats.healsUsed++;
             this.stats.healTotalAmount = Math.round((this.stats.healTotalAmount + gain) * 100) / 100;
-            this.addFloatText(this.playerScreenX, this.groundScreenY - 84, `+${gain} 心`, "#2A9D8F", 16);
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 84, `+${gain} 心`, "#2A9D8F", 16, "hero");
             if (window.GameAudio) window.GameAudio.heal();
             this.spawnParticles(this.playerScreenX, this.groundScreenY - 40, "#2A9D8F", 9, "star");
           } else {
-            this.addFloatText(this.playerScreenX, this.groundScreenY - 84, "已满", "#FFD454");
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 84, "已满", "#FFD454", 15, "hero", true);
           }
         }
       }
@@ -1408,7 +1456,7 @@
           const aHigh = a.y + 13;
           if (this.boostTimer > 0 && Math.abs(a.x) < 28 && pBox.y2 >= aLow - 8 && pBox.y <= aHigh + 8) {
             a.resolved = true;
-            this.addFloatText(this.playerScreenX + 20, this.groundScreenY - 76, "冲破!", "#69E0F7", 15);
+            this.addFloatText(this.playerScreenX + 20, this.groundScreenY - 76, "冲破!", "#69E0F7", 15, "hero", true);
             this.spawnParticles(this.playerScreenX + a.x * this.cameraScale, this.groundScreenY - a.y * this.cameraScale, "#FFD454", 10, "star");
             if (window.GameAudio && window.GameAudio.smash) window.GameAudio.smash();
             continue;
@@ -1419,7 +1467,7 @@
               this.hasBubbleShield = false;
               this.invincible = 0.85;
               this.stats.shieldsBlocked++;
-              this.addFloatText(this.playerScreenX, this.groundScreenY - 90, "护盾抵挡！", "#8BD3BB", 17);
+              this.addFloatText(this.playerScreenX, this.groundScreenY - 90, "护盾抵挡！", "#8BD3BB", 17, "hero");
               this.spawnParticles(this.playerScreenX, this.groundScreenY - 38, "#5BBFDC", 16, "star");
               if (window.GameAudio) window.GameAudio.shieldBreak();
             } else {
@@ -1438,7 +1486,7 @@
               this.fishFrom = .46;
               const fx = this.playerScreenX;
               const fy = this.groundScreenY - (this.playerY + 62) * this.cameraScale;
-              this.addFloatText(fx, fy, "完美闪避!", "#FFD454", 16);
+              this.addFloatText(fx, fy, "完美闪避!", "#FFD454", 16, "hero", true);
               this.spawnParticles(fx, fy + 24 * this.cameraScale, "#FFD454", 10, "star");
               if (window.GameAudio && window.GameAudio.perfectDodge) window.GameAudio.perfectDodge();
             }
@@ -1454,7 +1502,7 @@
           ob.hit = true;
           if (this.boostTimer > 0) {
             this.spawnParticles(this.playerScreenX + 12, this.groundScreenY - 12, "#FFD454", 10, "star");
-            this.addFloatText(this.playerScreenX, this.groundScreenY - 76, "冲破!", "#69E0F7", 15);
+            this.addFloatText(this.playerScreenX, this.groundScreenY - 76, "冲破!", "#69E0F7", 15, "hero", true);
             if (window.GameAudio && window.GameAudio.smash) window.GameAudio.smash();
             continue;
           }
@@ -1462,7 +1510,7 @@
           this.speedMult = 0.35;
           if (window.GameAudio) window.GameAudio.stumble();
           this.spawnParticles(this.playerScreenX + 12, this.groundScreenY - 8, "#D4A359", 9, "dust");
-          this.addFloatText(this.playerScreenX, this.groundScreenY - 84, "哎呀！绊住了", "#FFF4D6", 15);
+          this.addFloatText(this.playerScreenX, this.groundScreenY - 84, "哎呀！绊住了", "#FFF4D6", 15, "hero");
           if (this.mode === "tutorial") this.tutCue = { type: "jump_arc", timer: 1.5 };
         }
       }
@@ -1474,7 +1522,7 @@
           sp.used = true;
           this.padBoostTimer = Math.max(this.padBoostTimer, 1.4);
           this.dashWindTimer = Math.max(this.dashWindTimer, 1.4);
-          this.addFloatText(this.playerScreenX, this.groundScreenY - 92, "加速带!", "#FFE866", 16);
+          this.addFloatText(this.playerScreenX, this.groundScreenY - 92, "加速带!", "#FFE866", 16, "hero", true);
           if (window.GameAudio && window.GameAudio.boost) window.GameAudio.boost();
           this.spawnParticles(this.playerScreenX, this.groundScreenY - 12, "#FFE866", 8, "star");
         }
@@ -1597,25 +1645,40 @@
     }
 
     onPickupItem(it) {
-      if (window.GameAudio) window.GameAudio.pickup();
       this.throwAnim = 0.28;
       this.pickupChain = this.time - this.lastPickup < 1.65 ? this.pickupChain + 1 : 1;
       this.lastPickup = this.time;
       const boosted = this.boostTimer > 0;
       const gain = boosted ? 20 : 10;
-      this.addFloatText(
-        this.playerScreenX,
-        this.groundScreenY - it.y * this.cameraScale - 22,
-        boosted ? `⚡ +${it.seg.shortName} ×2` : `+${it.seg.shortName}`,
-        boosted ? "#69E0F7" : "#FFD454",
-        boosted ? 14 : 15
-      );
       const item = this.collection[it.segIdx];
       if (item.value < item.capacity) {
         item.value = Math.min(item.capacity, item.value + gain);
         this.collectionRevision++;
       }
-      this.spawnParticles(this.playerScreenX + 12, this.groundScreenY - it.y * this.cameraScale, boosted ? "#69E0F7" : it.seg.color, boosted ? 12 : 8, "star");
+      const startX = this.playerScreenX;
+      const startY = this.groundScreenY - it.y * this.cameraScale;
+      this.spawnParticles(startX + 12, startY, boosted ? "#69E0F7" : it.seg.color, boosted ? 12 : 8, "star");
+      if (this.reducedMotion) {
+        if (window.GameAudio) window.GameAudio.pickup();
+        if (this.cb.onSlotArrive) this.cb.onSlotArrive(it.segIdx);
+      } else {
+        const dst = (this.cb.getSlotCenter && this.cb.getSlotCenter(it.segIdx)) || {
+          x: this.viewportW * (0.28 + 0.088 * it.segIdx),
+          y: 34,
+        };
+        this.flyingPickups.push({
+          segIdx: it.segIdx,
+          code: it.seg.code,
+          boosted,
+          t: 0,
+          dur: 0.35,
+          startX, startY,
+          ctrlX: (startX + dst.x) * 0.5 + (startX < dst.x ? -28 : 28) * this.cameraScale,
+          ctrlY: Math.min(startY, dst.y) - 42 * this.cameraScale,
+          targetX: dst.x,
+          targetY: dst.y,
+        });
+      }
 
       const baseDmg = !this.relay && this.bossPhase === 3 ? this.getPhase3Damage() : this.combat.normalDamage;
       const dmg = boosted ? baseDmg * 2 : baseDmg;
@@ -1654,7 +1717,7 @@
           tutSeg.hpLeft = Math.max(10, tutSeg.hpLeft - 10);
           this.recalcBossHp();
         }
-        this.addFloatText(this.bossScreenX, by - 40, "-10 命中！", "#FFD454", 16);
+        this.addBossDamageFloat(this.bossScreenX, by - 40, 10, false, true);
         return;
       }
 
@@ -1669,12 +1732,12 @@
         targetSeg.flash = 0.45;
         this.stats.validHits++;
         this.recalcBossHp();
-        this.addFloatText(
+        this.addBossDamageFloat(
           this.bossScreenX + (this.formation === "swapped" ? 1 : -1) * 94 * this.cameraScale,
           by - 38 * this.cameraScale,
-          isPhase3 ? `-${dealt} 墨盾` : `-${dealt}`,
-          isPhase3 ? "#E0AAFF" : "#FFD454",
-          isPhase3 ? 17 : 20
+          dealt,
+          isPhase3,
+          false
         );
       }
       this.checkBossPhaseTransition();
@@ -1692,7 +1755,7 @@
 
       if (isTut) {
         this.hearts = Math.max(1, this.hearts - 1);
-        this.addFloatText(this.playerScreenX, this.groundScreenY - 88, reasonType === "low_attack" ? "再试：提前跳" : "再试：贴地躲", "#E95530");
+        this.addFloatText(this.playerScreenX, this.groundScreenY - 88, reasonType === "low_attack" ? "再试：提前跳" : "再试：贴地躲", "#E95530", 15, "hero");
         this.tutCue = { type: reasonType === "low_attack" ? "jump_arc" : "safe_feet", timer: 2.0 };
         this.emitHUD();
         return;
@@ -1700,7 +1763,7 @@
 
       this.hearts = Math.max(0, Math.round((this.hearts - this.boss.hit) * 100) / 100);
       this.stats.damageTaken++;
-      this.addFloatText(this.playerScreenX, this.groundScreenY - 88, `-${this.boss.hit} 心`, "#E95530", 18);
+      this.addFloatText(this.playerScreenX, this.groundScreenY - 88, `-${this.boss.hit} 心`, "#E95530", 18, "hero");
       this.pickupChain = 0;
       if (this.hearts <= 0) this.triggerFail(reasonType);
       this.emitHUD();
@@ -1723,6 +1786,7 @@
       this.powerups = [];
       this.speedPads = [];
       this.planes = [];
+      this.flyingPickups = [];
       this.soundRings = [];
       this.magnetArcs = [];
       this.activeWarning = null;
@@ -2162,6 +2226,27 @@
         this.drawPaperPlane(ctx, ax, ay, s, bx < pl.startX);
       }
 
+      // Flying collected icons arcing cleanly to the top collection slot (0.35s ease-out Bezier)
+      for (const fp of this.flyingPickups) {
+        const img = this.assets[fp.code];
+        if (!img) continue;
+        const p = Math.min(1, fp.t / fp.dur);
+        const u = 1 - Math.pow(1 - p, 2);
+        const inv = 1 - u;
+        const fx = inv * inv * fp.startX + 2 * inv * u * fp.ctrlX + u * u * fp.targetX;
+        const fy = inv * inv * fp.startY + 2 * inv * u * fp.ctrlY + u * u * fp.targetY;
+        const sz = (46 - 18 * u) * Math.max(0.85, s);
+        const tw = img.width >= img.height ? sz : sz * (img.width / img.height);
+        const th = img.height > img.width ? sz : sz * (img.height / img.width);
+        ctx.save();
+        ctx.globalAlpha = 0.38 * (1 - u * 0.4);
+        ctx.fillStyle = fp.boosted ? "#69E0F7" : "#FFE866";
+        ctx.beginPath(); ctx.arc(fx, fy, sz * 0.62, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.drawImage(img, fx - tw / 2, fy - th / 2, tw, th);
+        ctx.restore();
+      }
+
       // Shockwaves
       for (const sw of this.shockwaves) {
         ctx.save();
@@ -2171,16 +2256,19 @@
         ctx.restore();
       }
 
-      // Floating texts
+      // Floating texts (with pop scale for merged Boss damage numbers)
       for (const ft of this.floatTexts) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / 0.35));
+        const popScale = ft.pop > 0 ? 1 + (ft.pop / 0.16) * 0.22 : 1;
+        ctx.translate(ft.sx, ft.sy);
+        if (popScale !== 1) ctx.scale(popScale, popScale);
         ctx.font = `900 ${Math.round(ft.size * Math.max(0.88, s))}px "Microsoft YaHei", Arial, sans-serif`;
         ctx.textAlign = "center";
         ctx.strokeStyle = "#15364A"; ctx.lineWidth = 4.5;
-        ctx.strokeText(ft.text, ft.sx, ft.sy);
+        ctx.strokeText(ft.text, 0, 0);
         ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, ft.sx, ft.sy);
+        ctx.fillText(ft.text, 0, 0);
         ctx.restore();
       }
 
@@ -2243,8 +2331,8 @@
       const text = "连收 ×" + this.pickupChain;
       ctx.save();
       ctx.globalAlpha = Math.min(1, (1.25-collected)*5);
-      const yOffset = this.magnetTimer > 0 || this.hasBubbleShield || this.boostTimer > 0 ? 40 : 0;
-      ctx.translate(wide ? 72 : 61, (this.layout === "tall" ? 150 : this.viewportH < 520 ? 78 : 108) + yOffset);
+      const yOffset = this.magnetTimer > 0 || this.hasBubbleShield || this.boostTimer > 0 ? 36 : 0;
+      ctx.translate(wide ? 72 : 61, (this.layout === "tall" ? 150 : this.viewportH < 520 ? 92 : 108) + yOffset);
       ctx.rotate(-.07);
       ctx.font = '900 ' + (wide ? 22 : 16) + 'px "Microsoft YaHei",sans-serif';
       ctx.textAlign = "center"; ctx.lineJoin = "round";

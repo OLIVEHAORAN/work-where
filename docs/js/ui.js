@@ -22,6 +22,8 @@
   let cancelLaunch = () => {};
   let lastFocusedHeatmapCell = null;
   let lastHearts = "", lastPhase = "";
+  const slotCountTimers = new Map();
+  const slotPopTimers = new Map();
 
   const $ = (id) => document.getElementById(id);
 
@@ -329,10 +331,58 @@
     $("countdown-overlay").classList.add("hidden");
   }
 
+  function pulseCollectionSlot(segIdx, bounce = true) {
+    const row = $("hud-collection");
+    const el = row && row.children[segIdx];
+    if (!el) return;
+    el.classList.add("show-count");
+    clearTimeout(slotCountTimers.get(segIdx));
+    slotCountTimers.set(segIdx, setTimeout(() => {
+      el.classList.remove("show-count");
+      slotCountTimers.delete(segIdx);
+    }, 1200));
+    if (bounce) {
+      el.classList.add("just-pop");
+      clearTimeout(slotPopTimers.get(segIdx));
+      slotPopTimers.set(segIdx, setTimeout(() => {
+        el.classList.remove("just-pop");
+        slotPopTimers.delete(segIdx);
+      }, 360));
+      if (!save.prefs.reducedMotion && el.animate) {
+        el.querySelector(".collect-shape").animate([
+          { transform: "scale(1)" },
+          { transform: "translateY(-3px) scale(1.15)", offset: .34 },
+          { transform: "scale(.97)", offset: .76 },
+          { transform: "scale(1)" },
+        ], { duration: 340, easing: "ease-out" });
+      }
+    }
+  }
+
+  function syncBuffBadge(id, secId, timer, duration) {
+    const el = $(id);
+    if (!el) return;
+    const on = timer > 0;
+    el.classList.toggle("hidden", !on);
+    if (!on) {
+      el.classList.remove("buff-expiring");
+      return;
+    }
+    const pct = Math.max(0, Math.min(100, (timer / (duration || 1)) * 100));
+    el.style.setProperty("--pct", pct.toFixed(1) + "%");
+    el.classList.toggle("buff-expiring", timer < 1.0);
+    const secEl = $(secId);
+    if (secEl) secEl.textContent = timer < 1.0 ? timer.toFixed(1) + "s" : Math.ceil(timer) + "s";
+  }
+
   // One set of six item silhouettes. Rotation only changes their layout.
   function updateCollection(items, reset) {
     const row = $("hud-collection");
     if (reset) {
+      for (const t of slotCountTimers.values()) clearTimeout(t);
+      for (const t of slotPopTimers.values()) clearTimeout(t);
+      slotCountTimers.clear();
+      slotPopTimers.clear();
       row.replaceChildren();
       for (const item of items) {
         const slot = document.createElement("div");
@@ -366,14 +416,6 @@
       const empty = item.level ? item.level(fill) : 100 * (1 - fill);
       el.style.setProperty("--empty", empty + "%");
       el.querySelector("b").textContent = item.value;
-      if (!reset && item.value > Number(previous) && !save.prefs.reducedMotion && el.animate) {
-        el.querySelector(".collect-shape").animate([
-          { transform: "scale(1)" },
-          { transform: "translateY(-3px) scale(1.16)", offset: .32 },
-          { transform: "scale(.97)", offset: .76 },
-          { transform: "scale(1)" },
-        ], { duration: 340, easing: "ease-out" });
-      }
     });
   }
 
@@ -381,29 +423,27 @@
   function updateHUD(h) {
     // An unchanging HUD requires no layout, nodes, or HTML string assembly.
     const old = previousHUD;
-    const magnet = Math.round(h.magnetTimer * 100 / (h.magnetDuration || 1));
-    const boost = Math.round((h.boostTimer || 0) * 100 / (h.boostDuration || 1));
+    const magnetTick = h.magnetTimer > 0 ? Math.round(h.magnetTimer * 10) : 0;
+    const boostTick = (h.boostTimer || 0) > 0 ? Math.round(h.boostTimer * 10) : 0;
     if (old && h.mode === old.mode && h.bossPhase === old.bossPhase &&
         h.collection === old.collection && h.hearts === old.hearts && h.formation === old.formation &&
         h.collectionRevision === old.collectionRevision && h.hasBubbleShield === old.hasBubbleShield &&
         h.tutHint === old.tutHint && h.tutBanner === old.tutBanner && h.swapBanner === old.swapBanner &&
         h.victoryStory === old.victoryStory && h.victoryCollected === old.victoryCollected &&
         h.hasCheckpoint === old.hasCheckpoint && !$("debug-panel").open) {
-      if (magnet !== old.magnet) {
-        $("buff-magnet").classList.toggle("hidden", !magnet);
-        $("buff-magnet-fill").style.width = magnet + "%";
-        old.magnet = magnet;
+      if (magnetTick !== old.magnetTick) {
+        syncBuffBadge("buff-magnet", "buff-magnet-sec", h.magnetTimer, h.magnetDuration);
+        old.magnetTick = magnetTick;
       }
-      if (boost !== old.boost) {
-        $("buff-boost").classList.toggle("hidden", !boost);
-        $("buff-boost-fill").style.width = boost + "%";
-        old.boost = boost;
+      if (boostTick !== old.boostTick) {
+        syncBuffBadge("buff-boost", "buff-boost-sec", h.boostTimer || 0, h.boostDuration);
+        old.boostTick = boostTick;
       }
       return;
     }
     previousHUD = h;
-    h.magnet = magnet;
-    h.boost = boost;
+    h.magnetTick = magnetTick;
+    h.boostTick = boostTick;
     const heartKey = h.hearts + "/" + h.maxHearts;
     if (heartKey !== lastHearts) {
       lastHearts = heartKey;
@@ -418,16 +458,16 @@
     if (phaseKey !== lastPhase) {
       lastPhase = phaseKey;
       const pill = $("hud-phase-pill");
-      let label = "一阶段", phase = 1;
+      let label = "阶段 1/3 · 正面", phase = 1;
       if (h.mode === "victory_walk") label = "故事展开";
       else if (h.mode === "tutorial") label = "新手练习";
       else if (h.opponent) {
-        label = `${h.bossPhase}/${h.lineupSize} · ${h.opponent.trait}`;
-        phase = h.bossPhase;
+        label = `阶段 ${h.bossPhase}/${h.lineupSize} · ${h.opponent.trait}`;
+        phase = Math.min(3, Math.max(1, h.bossPhase));
       }
-      else if (h.bossPhase === 3) { label = "三阶段 · 墨盾"; phase = 3; }
+      else if (h.bossPhase === 3) { label = "阶段 3/3 · 墨盾"; phase = 3; }
       else if (h.bossPhase === 2) {
-        label = h.formation === "swapped" ? "二阶段 · 绕后" : "二阶段 · 换位";
+        label = h.formation === "swapped" ? "阶段 2/3 · 绕后" : "阶段 2/3 · 换位";
         phase = 2;
       }
       pill.textContent = label;
@@ -439,17 +479,10 @@
     }
     $("hud-collection").classList.toggle("hidden", h.victoryWalk);
 
-    // Buff pills
-    const magOn = magnet > 0;
-    $("buff-magnet").classList.toggle("hidden", !magOn);
-    if (magOn) {
-      const mPct = Math.max(0, Math.min(100, (h.magnetTimer / h.magnetDuration) * 100));
-      $("buff-magnet-fill").style.width = `${mPct}%`;
-    }
+    // Buff ring badges
+    syncBuffBadge("buff-magnet", "buff-magnet-sec", h.magnetTimer, h.magnetDuration);
     $("buff-shield").classList.toggle("hidden", !h.hasBubbleShield);
-    const boostOn = boost > 0;
-    $("buff-boost").classList.toggle("hidden", !boostOn);
-    if (boostOn) $("buff-boost-fill").style.width = `${Math.max(0, Math.min(100, boost))}%`;
+    syncBuffBadge("buff-boost", "buff-boost-sec", h.boostTimer || 0, h.boostDuration);
 
     // Tutorial & Swap banners
     const isTut = h.mode === "tutorial";
@@ -700,6 +733,20 @@
           document.body.classList.add(`layout-${layout}`);
         },
         onHUD: updateHUD,
+        getSlotCenter: (segIdx) => {
+          const row = $("hud-collection");
+          if (!row || row.classList.contains("hidden")) return null;
+          const shape = row.children[segIdx]?.querySelector(".collect-shape");
+          if (!shape) return null;
+          const sRect = shape.getBoundingClientRect();
+          const cRect = $("game-canvas").getBoundingClientRect();
+          if (!sRect.width || !cRect.width) return null;
+          return {
+            x: sRect.left - cRect.left + sRect.width / 2,
+            y: sRect.top - cRect.top + sRect.height / 2,
+          };
+        },
+        onSlotArrive: (segIdx) => pulseCollectionSlot(segIdx, true),
         onWin: showVictory,
         onFail: showFail,
         onTutorialDone: () => openCommission(activeJob || data.jobs[0]),

@@ -128,23 +128,26 @@
           <div id="hud-collection" class="collection" role="group" aria-label="道具收集进度，每件增加 10 点"></div>
 
           <div class="hud-right">
-            <span id="hud-phase-pill" class="phase-pill phase-1">一阶段</span>
+            <span id="hud-phase-pill" class="phase-pill phase-1">阶段 1/3 · 正面</span>
             <button id="btn-skip-victory" class="btn btn-primary btn-sm hidden" type="button">看结算</button>
             <button id="btn-skip-tutorial" class="btn btn-ghost btn-sm hidden" type="button">跳过</button>
             <button id="btn-pause" class="btn-icon btn-icon-gold" type="button" aria-label="暂停游戏"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.7"/><rect x="14" y="4" width="5" height="16" rx="1.7"/></svg></button>
           </div>
         </div>
 
-        <!-- 状态加成条：磁铁倒计时 / 护盾泡泡 -->
+        <!-- 状态加成环形倒计时徽章：磁铁 / 护盾泡泡 / 极速冲刺 -->
         <div class="hud-buffs" id="hud-buffs">
-          <div id="buff-magnet" class="buff-pill buff-magnet hidden">
-            <span><img loading="lazy" src="assets/props/power_magnet.webp" alt="" />磁铁</span>
-            <div class="buff-bar"><div id="buff-magnet-fill" class="buff-bar-fill"></div></div>
+          <div id="buff-magnet" class="buff-pill buff-ring-badge buff-magnet hidden" style="--pct:100%">
+            <span class="buff-ring" aria-hidden="true"><span class="buff-ring-core"><img loading="lazy" src="assets/props/power_magnet.webp" alt="" /></span></span>
+            <span class="buff-meta"><b class="buff-name">磁铁</b><small id="buff-magnet-sec">8s</small></span>
           </div>
-          <div id="buff-shield" class="buff-pill buff-shield hidden"><img loading="lazy" src="assets/props/power_shield.webp" alt="" />护盾 ×1</div>
-          <div id="buff-boost" class="buff-pill buff-boost hidden">
-            <span><img loading="lazy" src="assets/props/power_boost.svg" alt="" />极速冲刺</span>
-            <div class="buff-bar"><div id="buff-boost-fill" class="buff-bar-fill"></div></div>
+          <div id="buff-shield" class="buff-pill buff-ring-badge buff-shield hidden" style="--pct:100%">
+            <span class="buff-ring" aria-hidden="true"><span class="buff-ring-core"><img loading="lazy" src="assets/props/power_shield.webp" alt="" /></span></span>
+            <span class="buff-meta"><b class="buff-name">护盾</b><small>×1</small></span>
+          </div>
+          <div id="buff-boost" class="buff-pill buff-ring-badge buff-boost hidden" style="--pct:100%">
+            <span class="buff-ring" aria-hidden="true"><span class="buff-ring-core"><img loading="lazy" src="assets/props/power_boost.svg" alt="" /></span></span>
+            <span class="buff-meta"><b class="buff-name">冲刺</b><small id="buff-boost-sec">5s</small></span>
           </div>
         </div>
 
