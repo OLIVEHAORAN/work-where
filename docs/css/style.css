@@ -524,11 +524,19 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0874cc; outline-
   z-index: 60;
 }
 
-/* F02 委托书 */
-#screen-commission, #screen-fail {
+/* F02 委托书 & F07 失败双态海风暮色底景 */
+#screen-commission {
   background: linear-gradient(#13355059,#04274091), var(--town) center / 100% 100%;
   padding: calc(var(--safe-top) + 18px) calc(var(--edge-r) + 14px) calc(var(--safe-bottom) + 24px) calc(var(--edge-l) + 14px);
   align-items: center; justify-content: center;
+}
+#screen-fail {
+  background: linear-gradient(180deg, rgba(16, 47, 70, 0.48) 0%, rgba(7, 37, 59, 0.72) 100%), var(--town) center / cover;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 .mission {
   position: relative; width: min(640px,100%); border: 3px solid var(--sea);
@@ -1194,10 +1202,561 @@ button:focus-visible, input:focus-visible { outline: 3px solid #0874cc; outline-
 .hm-weight { font-size: 12px; font-weight: 700; }
 .hm-legend { font-size: 12.5px; color: var(--muted); margin: 12px 0 0; }
 
-/* F07 Fail */
-.fail-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.fail-card { width: min(440px, 100%); text-align: center; display: flex; flex-direction: column; gap: 12px; }
-.fail-tip { font-size: 18px; font-weight: 800; color: var(--orange); margin: 4px 0; }
+/* F07 失败与检查点续跑（双态分层：明信片 / 海风镇检查站） */
+.fail-main {
+  flex: 1;
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 16px) calc(var(--edge-r) + 14px) calc(var(--safe-bottom) + 18px) calc(var(--edge-l) + 14px);
+}
+.fail-stage {
+  position: relative;
+  width: min(440px, 100%);
+  isolation: isolate;
+}
+#screen-fail[data-fail-state="postcard"] [data-only="checkpoint"],
+#screen-fail[data-fail-state="checkpoint"] [data-only="postcard"] {
+  display: none !important;
+}
+.fail-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fail-wood-post,
+.fail-wood-deck {
+  z-index: 1;
+}
+.fail-sheet {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.fail-card-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.fail-hero-layer {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.fail-hero-img {
+  display: block;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 8px rgba(16, 47, 70, 0.24));
+  user-select: none;
+}
+.fail-content {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+/* ===== 态一：航空明信片（无可用检查点） ===== */
+#screen-fail[data-fail-state="postcard"] .fail-stage {
+  padding-top: 122px;
+}
+#screen-fail[data-fail-state="postcard"] .fail-sheet {
+  padding: 66px 26px 32px;
+}
+#screen-fail[data-fail-state="postcard"] .fail-card-bg {
+  border-radius: 18px;
+  transform: rotate(-1.5deg);
+  border: 3px solid #2b4e63;
+  background:
+    linear-gradient(#fff8e7, #f5e9cd) padding-box,
+    repeating-linear-gradient(
+      -45deg,
+      #d84c3e 0 14px,
+      #fff7e5 14px 24px,
+      #3478b5 24px 38px,
+      #fff7e5 38px 48px
+    ) border-box;
+  border-width: 11px;
+  border-color: transparent;
+  box-shadow:
+    0 0 0 3px #1b3d52,
+    0 14px 28px rgba(5, 28, 44, 0.44);
+}
+#screen-fail[data-fail-state="postcard"] .fail-postcard-inner {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  border: 2px solid rgba(114, 134, 146, 0.34);
+  box-shadow: inset 0 0 28px rgba(196, 164, 108, 0.22);
+}
+#screen-fail[data-fail-state="postcard"] .fail-hero-layer {
+  position: absolute;
+  left: -4px;
+  right: 0;
+  top: -136px;
+  justify-content: flex-start;
+  padding-left: 16px;
+}
+#screen-fail[data-fail-state="postcard"] .fail-hero-img {
+  height: 188px;
+  max-width: 72%;
+}
+#screen-fail[data-fail-state="postcard"] .fail-prop-stamp {
+  position: absolute;
+  top: -2px;
+  right: 8px;
+  width: 108px;
+  height: auto;
+  transform: rotate(3deg);
+  filter: drop-shadow(0 2px 3px rgba(18, 52, 74, 0.18));
+}
+#screen-fail[data-fail-state="postcard"] .fail-prop-seal {
+  position: absolute;
+  left: -28px;
+  bottom: 4px;
+  width: 98px;
+  height: auto;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 4px 6px rgba(18, 52, 74, 0.32));
+}
+#screen-fail[data-fail-state="postcard"] .fail-prop-lighthouse {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  width: 82px;
+  height: 82px;
+  opacity: 0.62;
+}
+
+/* ===== 态二：海风镇检查站（可续跑） ===== */
+#screen-fail[data-fail-state="checkpoint"] .fail-stage {
+  padding-top: 122px;
+  padding-bottom: 24px;
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-wood-post {
+  position: absolute;
+  top: 86px;
+  bottom: 18px;
+  width: 28px;
+  border-radius: 6px;
+  border: 3px solid #2b2118;
+  background: linear-gradient(90deg, #b8814a 0%, #8f5c30 62%, #693f1f 100%);
+  box-shadow: inset 3px 0 0 rgba(255, 224, 178, 0.32), 0 8px 18px rgba(5, 28, 44, 0.42);
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-wood-post-l { left: -6px; }
+#screen-fail[data-fail-state="checkpoint"] .fail-wood-post-r { right: -6px; }
+#screen-fail[data-fail-state="checkpoint"] .fail-wood-deck {
+  position: absolute;
+  left: -16px;
+  right: -16px;
+  bottom: 2px;
+  height: 28px;
+  border-radius: 8px;
+  border: 3px solid #2b2118;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 74px, rgba(43, 33, 24, 0.35) 74px 77px),
+    linear-gradient(180deg, #c98f52 0%, #9b6434 55%, #734722 100%);
+  box-shadow: inset 0 3px 0 rgba(255, 228, 176, 0.4), 0 8px 18px rgba(5, 28, 44, 0.48);
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-cp-header {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(358px, 94%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-cp-header-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 8px rgba(5, 28, 44, 0.38));
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-cp-sign-text {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  top: 58%;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #2f2014;
+  text-shadow: 0 1px 0 rgba(255, 248, 225, 0.85);
+  white-space: nowrap;
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-prop-lantern {
+  position: absolute;
+  top: 120px;
+  right: -32px;
+  width: 68px;
+  height: auto;
+  z-index: 7;
+  filter: drop-shadow(0 0 14px rgba(255, 210, 96, 0.65)) drop-shadow(0 4px 6px rgba(5, 28, 44, 0.35));
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-prop-lifebuoy {
+  position: absolute;
+  right: -24px;
+  bottom: -8px;
+  width: 62px;
+  height: auto;
+  z-index: 7;
+  transform: rotate(10deg);
+  filter: drop-shadow(0 6px 8px rgba(5, 28, 44, 0.36));
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-sheet {
+  margin: 0 14px;
+  padding: 58px 24px 44px;
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-card-bg {
+  border-radius: 16px 16px 12px 12px;
+  border: 3px solid #593b21;
+  background:
+    radial-gradient(ellipse 90% 42% at 50% 6%, rgba(255, 250, 232, 0.65), transparent 72%),
+    linear-gradient(180deg, #fcf2d4 0%, #f5e5bb 62%, #ead29c 100%);
+  box-shadow:
+    inset 0 8px 14px rgba(154, 108, 52, 0.16),
+    inset 0 -10px 18px rgba(133, 88, 38, 0.22),
+    inset 6px 0 0 rgba(255, 250, 235, 0.45),
+    inset -6px 0 0 rgba(168, 122, 62, 0.16),
+    0 12px 24px rgba(5, 28, 44, 0.42);
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-hero-layer {
+  position: absolute;
+  left: -38px;
+  top: -116px;
+  width: 174px;
+  justify-content: flex-start;
+  z-index: 8;
+}
+.fail-flag-wrap {
+  position: relative;
+  display: inline-block;
+  width: 158px;
+  max-width: 100%;
+}
+.fail-flag-wrap .fail-hero-img {
+  width: 100%;
+  height: auto;
+}
+.fail-flag-num {
+  position: absolute;
+  left: 73.1%;
+  top: 12.2%;
+  transform: translate(-50%, -50%) rotate(-3deg);
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fffaf0;
+  text-shadow: 0 2px 0 #7b2512, 0 0 3px rgba(123, 37, 18, 0.55);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== 共享信息区：标题、躲避提示条、保留说明、战绩胶囊 ===== */
+.fail-title-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.fail-laurel {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+#fail-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: #12344a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+.fail-tip-ribbon {
+  margin: 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.38;
+  color: #fffdf5;
+  background: linear-gradient(180deg, #e56a41 0%, #c94c2c 100%);
+  border: 2px solid #96341c;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 204, 0.45), 0 3px 0 rgba(124, 39, 20, 0.36);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.fail-keep-note {
+  margin: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #3f5869;
+  line-height: 1.3;
+}
+.fail-keep-note::before,
+.fail-keep-note::after {
+  content: "";
+  height: 1.5px;
+  flex: 1;
+  max-width: 54px;
+  background: rgba(63, 88, 105, 0.32);
+  border-radius: 99px;
+}
+.fail-stats-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.88);
+  border: 2px solid rgba(21, 54, 74, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #15364a;
+  font-variant-numeric: tabular-nums;
+}
+.fail-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.fail-stat em {
+  font-style: normal;
+  font-weight: 700;
+  color: #425c6e;
+}
+.fail-stat strong {
+  font-weight: 900;
+  color: #12344a;
+}
+.fail-stat-ico {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.fail-stat-ico.ico-hit { color: #d84c3e; }
+.fail-stat-ico.ico-hurt { color: #e26a2c; }
+.fail-stat-ico.ico-heal { color: #198d6f; }
+.fail-stat-sep {
+  width: 1.5px;
+  height: 14px;
+  background: rgba(21, 54, 74, 0.22);
+  border-radius: 2px;
+}
+
+/* ===== 分层按钮（热区静止不动，按压时仅内部按键面下沉 2 px） ===== */
+.fail-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+}
+.fail-sub-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-sub-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.fail-btn {
+  position: relative;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 54px;
+  cursor: pointer;
+  transform: none !important;
+  touch-action: manipulation;
+  user-select: none;
+  border-radius: 999px;
+}
+.fail-btn:focus-visible {
+  outline: 3px solid #5bbfdc;
+  outline-offset: 3px;
+}
+.fail-btn:disabled,
+.fail-btn[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.fail-btn-depth {
+  position: absolute;
+  inset: 4px 0 0 0;
+  border-radius: inherit;
+  border: 2.5px solid #102f46;
+  pointer-events: none;
+}
+.fail-btn-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  margin-bottom: 6px;
+  border-radius: inherit;
+  border: 2.5px solid #102f46;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  transform: translateY(0);
+  transition: transform 0.08s ease-out, filter 0.08s ease-out;
+}
+.fail-btn:not(:disabled):not([aria-disabled="true"]):active .fail-btn-face,
+.fail-btn:not(:disabled):not([aria-disabled="true"]).is-pressed .fail-btn-face {
+  transform: translateY(2px);
+}
+.fail-btn-ico {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.fail-btn-ico-map {
+  width: 24px;
+  height: 24px;
+}
+/* 金色厚边续跑按钮 */
+.fail-btn-gold {
+  min-height: 62px;
+  border-radius: 18px;
+}
+.fail-btn-gold .fail-btn-depth {
+  background: linear-gradient(180deg, #c67c10 0%, #8f4f05 100%);
+  box-shadow: 0 5px 10px rgba(16, 47, 70, 0.24);
+}
+.fail-btn-gold .fail-btn-face {
+  min-height: 56px;
+  background: linear-gradient(180deg, #fff09a 0%, #ffd546 52%, #f4a81d 100%);
+  color: #163649;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), inset 0 -2px 0 rgba(196, 120, 12, 0.35);
+}
+.fail-cp-hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.fail-cp-heart {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45));
+}
+.fail-btn-divider {
+  width: 2px;
+  height: 22px;
+  background: rgba(125, 69, 8, 0.48);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+/* 青绿立体从头再来按钮 */
+.fail-btn-teal {
+  min-height: 58px;
+  max-width: 312px;
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-btn-teal {
+  min-height: 50px;
+  max-width: none;
+}
+.fail-btn-teal .fail-btn-depth {
+  background: #064b46;
+  box-shadow: 0 4px 8px rgba(16, 47, 70, 0.22);
+}
+.fail-btn-teal .fail-btn-face {
+  min-height: 52px;
+  background: linear-gradient(180deg, #21b2a0 0%, #0b8479 58%, #07635d 100%);
+  color: #fffef6;
+  text-shadow: 0 1px 0 rgba(5, 58, 53, 0.6);
+  box-shadow: inset 0 2px 0 rgba(176, 255, 240, 0.52), inset 0 -2px 0 rgba(4, 62, 58, 0.42);
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-btn-teal .fail-btn-face {
+  min-height: 44px;
+  font-size: 16px;
+}
+/* 浅色小按钮回地图 */
+.fail-btn-paper {
+  min-height: 48px;
+  max-width: 204px;
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-btn-paper {
+  min-height: 50px;
+  max-width: none;
+}
+.fail-btn-paper .fail-btn-depth {
+  background: #a5b4bb;
+  box-shadow: 0 3px 6px rgba(16, 47, 70, 0.14);
+}
+.fail-btn-paper .fail-btn-face {
+  min-height: 42px;
+  font-size: 16px;
+  background: linear-gradient(180deg, #fffef8 0%, #eff2ec 100%);
+  color: #15364a;
+  box-shadow: inset 0 2px 0 #ffffff;
+}
+#screen-fail[data-fail-state="checkpoint"] .fail-btn-paper .fail-btn-face {
+  min-height: 44px;
+}
+/* 禁用态 */
+.fail-btn:disabled .fail-btn-depth,
+.fail-btn[aria-disabled="true"] .fail-btn-depth {
+  background: #6c7c85;
+  border-color: #3c4d57;
+  box-shadow: none;
+}
+.fail-btn:disabled .fail-btn-face,
+.fail-btn[aria-disabled="true"] .fail-btn-face {
+  background: linear-gradient(180deg, #d7dee2 0%, #b7c3ca 100%);
+  color: #4f616d;
+  border-color: #3c4d57;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  text-shadow: none;
+  filter: grayscale(0.4);
+}
+.fail-btn:disabled .fail-cp-heart,
+.fail-btn[aria-disabled="true"] .fail-cp-heart {
+  opacity: 0.55;
+  filter: grayscale(0.8);
+}
 
 /* F08 Gallery */
 .gallery-main { max-width: 1040px; width: 100%; margin: 0 auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
@@ -1309,11 +1868,6 @@ dialog:not([open]) { display: none; }
 .perf-text span { display: flex; justify-content: space-between; padding-bottom: 3px; border-bottom: 1px dotted #d2d5cc; }
 .perf-text b { color: var(--teal); }
 .cta-stack { gap: 12px; margin-bottom: 6px; }
-.retry-hero { height: 104px; object-fit: contain; }
-#fail-title { margin: 0; }
-#screen-fail { padding: 0; }
-.fail-main { width: 100%; }
-.fail-card { padding-bottom: 24px; }
 @media (max-width: 860px) {
   .result-layout { grid-template-columns: 1fr; }
   .gallery-card > p { min-height: auto; }
@@ -1333,7 +1887,361 @@ dialog:not([open]) { display: none; }
   .toggle-row { font-size: 14px; }
   #map-dialog { padding: 12px 18px 18px; gap: 7px; }
   #station-preview .landmark { display: none; }
-  .retry-hero { display: none; }
+
+  /* 手机横屏 844×390 双栏紧凑适配：零裁切、保留小满与动态旗号 */
+  .fail-main {
+    padding: calc(var(--safe-top) + 10px) calc(var(--edge-r) + 14px) calc(var(--safe-bottom) + 10px) calc(var(--edge-l) + 14px);
+  }
+  .fail-stage {
+    width: min(708px, 100%);
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-sheet,
+  #screen-fail[data-fail-state="checkpoint"] .fail-sheet {
+    display: grid;
+    grid-template-columns: 192px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    margin: 0;
+    padding: 18px 22px 20px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-card-bg {
+    transform: rotate(-0.6deg);
+    border-width: 9px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-hero-layer,
+  #screen-fail[data-fail-state="checkpoint"] .fail-hero-layer {
+    position: relative;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-hero-img {
+    height: 158px;
+    max-width: 100%;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-prop-stamp {
+    width: 72px;
+    top: -4px;
+    right: 6px;
+    opacity: 0.92;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-prop-seal {
+    width: 68px;
+    left: -18px;
+    bottom: -6px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-prop-lighthouse {
+    width: 58px;
+    height: 58px;
+    right: 8px;
+    bottom: 4px;
+    opacity: 0.45;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-stage {
+    padding-top: 22px !important;
+    padding-bottom: 6px !important;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-sheet {
+    padding: 16px 32px 36px 22px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-post {
+    top: 34px;
+    bottom: 12px;
+    width: 22px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-post-l { left: -8px; }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-post-r { right: -8px; }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-deck {
+    left: -14px;
+    right: -14px;
+    bottom: -2px;
+    height: 20px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-cp-header {
+    top: 0;
+    left: 112px;
+    transform: translateX(-50%);
+    width: 196px;
+    z-index: 6;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-cp-sign-text {
+    font-size: 12px;
+    top: 57%;
+    left: 14%;
+    right: 14%;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-prop-lantern {
+    top: 44px;
+    right: -24px;
+    width: 44px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-prop-lifebuoy {
+    right: -22px;
+    bottom: -10px;
+    width: 44px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-hero-layer {
+    padding-top: 22px;
+  }
+  .fail-flag-wrap {
+    width: 148px;
+  }
+  .fail-flag-num {
+    font-size: 21px;
+  }
+  .fail-content {
+    gap: 8px;
+  }
+  #fail-title {
+    font-size: 26px;
+  }
+  .fail-tip-ribbon {
+    font-size: 14px;
+    padding: 6px 14px;
+  }
+  .fail-keep-note {
+    font-size: 12px;
+  }
+  .fail-stats-pill {
+    font-size: 12.5px;
+    padding: 5px 12px;
+    gap: 8px;
+  }
+  .fail-actions {
+    gap: 8px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-sub-actions {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 10px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-btn-teal,
+  #screen-fail[data-fail-state="postcard"] .fail-btn-paper {
+    min-height: 48px;
+    max-width: none;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-btn-teal .fail-btn-face,
+  #screen-fail[data-fail-state="postcard"] .fail-btn-paper .fail-btn-face {
+    min-height: 42px;
+    font-size: 16px;
+  }
+  .fail-btn,
+  .fail-btn-teal,
+  .fail-btn-paper {
+    max-width: none;
+    min-height: 46px;
+  }
+  .fail-btn-face {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 15.5px;
+  }
+  .fail-btn-gold {
+    min-height: 50px;
+  }
+  .fail-btn-gold .fail-btn-face {
+    min-height: 44px;
+    font-size: 16.5px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-btn-teal,
+  #screen-fail[data-fail-state="checkpoint"] .fail-btn-paper {
+    min-height: 46px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-btn-teal .fail-btn-face,
+  #screen-fail[data-fail-state="checkpoint"] .fail-btn-paper .fail-btn-face {
+    min-height: 40px;
+    font-size: 15px;
+  }
+}
+
+/* 手机竖屏微调：保证装饰贴纸不裁切、不溢出横向滚动条 */
+@media (max-width: 440px) {
+  #screen-fail[data-fail-state="postcard"] .fail-prop-seal {
+    left: -12px;
+    width: 82px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-prop-stamp {
+    right: 4px;
+    width: 92px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-sheet {
+    padding: 62px 20px 28px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-stage {
+    padding-top: 98px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-sheet {
+    margin: 0 8px;
+    padding: 54px 18px 42px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-cp-header {
+    width: min(304px, 86%);
+    top: 4px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-cp-sign-text {
+    font-size: 16px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-hero-layer {
+    left: -14px;
+    top: -104px;
+    width: 142px;
+  }
+  .fail-flag-wrap {
+    width: 132px;
+  }
+  .fail-flag-num {
+    font-size: 19px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-post-l { left: -2px; }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-post-r { right: -2px; }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-deck {
+    left: -6px;
+    right: -6px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-prop-lantern {
+    right: -8px;
+    width: 50px;
+    top: 112px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-prop-lifebuoy {
+    right: -4px;
+    width: 48px;
+    bottom: -6px;
+  }
+  .fail-btn-gold .fail-btn-face {
+    font-size: 16.5px;
+    gap: 6px;
+  }
+  .fail-cp-heart {
+    width: 19px;
+    height: 19px;
+  }
+}
+
+/* 超小横屏（如 568×320）：保证舵轮顶饰与救生圈完全留边、零压钮零裁切 */
+@media (orientation: landscape) and (max-height: 360px),
+       (orientation: landscape) and (max-width: 640px) {
+  .fail-main {
+    padding: 6px 12px;
+  }
+  .fail-stage {
+    width: min(540px, 100%);
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-sheet {
+    grid-template-columns: 146px minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px 18px 16px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-hero-img {
+    height: 132px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-prop-seal {
+    width: 52px;
+    left: -10px;
+    bottom: -4px;
+  }
+  #screen-fail[data-fail-state="postcard"] .fail-prop-stamp {
+    width: 56px;
+    top: -2px;
+    right: 4px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-stage {
+    padding-top: 16px !important;
+    padding-bottom: 6px !important;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-sheet {
+    grid-template-columns: 146px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px 24px 32px 12px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-post {
+    top: 26px;
+    bottom: 10px;
+    width: 18px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-post-l { left: -4px; }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-post-r { right: -4px; }
+  #screen-fail[data-fail-state="checkpoint"] .fail-wood-deck {
+    left: -8px;
+    right: -8px;
+    bottom: -2px;
+    height: 16px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-cp-header {
+    top: 0;
+    left: 84px;
+    width: 158px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-cp-sign-text {
+    font-size: 10.5px;
+    top: 58%;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-hero-layer {
+    padding-top: 22px;
+  }
+  .fail-flag-wrap {
+    width: 112px;
+  }
+  .fail-flag-num {
+    font-size: 16px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-prop-lantern {
+    width: 32px;
+    right: -6px;
+    top: 34px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-prop-lifebuoy {
+    width: 34px;
+    right: -10px;
+    bottom: -8px;
+  }
+  .fail-content {
+    gap: 5px;
+  }
+  #fail-title {
+    font-size: 22px;
+  }
+  .fail-tip-ribbon {
+    font-size: 13px;
+    padding: 4px 12px;
+  }
+  .fail-keep-note {
+    font-size: 11px;
+  }
+  .fail-stats-pill {
+    font-size: 11.5px;
+    padding: 4px 10px;
+    gap: 6px;
+  }
+  .fail-actions {
+    gap: 6px;
+  }
+  .fail-btn-gold {
+    min-height: 46px;
+  }
+  .fail-btn-gold .fail-btn-face {
+    min-height: 40px;
+    font-size: 14.5px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-btn-teal,
+  #screen-fail[data-fail-state="checkpoint"] .fail-btn-paper,
+  #screen-fail[data-fail-state="postcard"] .fail-btn-teal,
+  #screen-fail[data-fail-state="postcard"] .fail-btn-paper {
+    min-height: 44px;
+  }
+  #screen-fail[data-fail-state="checkpoint"] .fail-btn-teal .fail-btn-face,
+  #screen-fail[data-fail-state="checkpoint"] .fail-btn-paper .fail-btn-face,
+  #screen-fail[data-fail-state="postcard"] .fail-btn-teal .fail-btn-face,
+  #screen-fail[data-fail-state="postcard"] .fail-btn-paper .fail-btn-face {
+    min-height: 38px;
+    font-size: 14px;
+    padding: 4px 10px;
+  }
 }
 .still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
 .still .waves { display: none; }

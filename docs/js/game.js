@@ -1908,8 +1908,24 @@
       if (window.GameAudio) window.GameAudio.fail();
       const tip = reasonType === "high_attack" ? this.job.attacks.high.failTip : this.job.attacks.low.failTip;
       this.failReason = { type: reasonType, tip: this.relay ? `${this.boss.name} · ${tip}` : tip };
+      const hasCheckpoint = !!this.checkpoint && this.tier.checkpoints.length > 0;
+      const checkpoint = hasCheckpoint ? {
+        phase: this.checkpoint.phase,
+        bossIndex: this.checkpoint.bossIndex,
+        relay: !!this.relay,
+        flagNumber: this.relay ? (this.checkpoint.bossIndex + 1) : this.checkpoint.phase,
+        restoreHearts: this.maxHearts,
+        stationName: this.job ? this.job.name : "海风镇",
+      } : null;
       if (this.cb.onFail) {
-        this.cb.onFail({ reason: this.failReason, hasCheckpoint: !!this.checkpoint && this.tier.checkpoints.length > 0, stats: { ...this.stats } });
+        this.cb.onFail({
+          title: "红心耗尽",
+          reason: this.failReason,
+          hasCheckpoint,
+          checkpoint,
+          maxHearts: this.maxHearts,
+          stats: { ...this.stats },
+        });
       }
     }
 

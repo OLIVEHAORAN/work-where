@@ -609,14 +609,69 @@
     if (lastFocusedHeatmapCell) { lastFocusedHeatmapCell.focus(); lastFocusedHeatmapCell = null; }
   }
 
-  // -------------------- F07 失败与续跑 --------------------
+  // -------------------- F07 失败与检查点续跑（双态：明信片 / 检查站） --------------------
+  function formatChineseNum(n) {
+    const map = ["零", "一", "二", "三", "四", "五", "六"];
+    return map[n] || String(n);
+  }
+
+  function renderFailHeartsSVG(count) {
+    const total = Math.max(1, Math.min(8, Math.round(Number(count) || 3)));
+    let html = "";
+    for (let i = 0; i < total; i++) {
+      html += `<svg class="fail-cp-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6C12 20.6 3.5 14.9 3.5 8.9C3.5 5.8 5.9 3.6 8.6 3.6C10.3 3.6 11.4 4.5 12 5.6C12.6 4.5 13.7 3.6 15.4 3.6C18.1 3.6 20.5 5.8 20.5 8.9C20.5 14.9 12 20.6 12 20.6Z" fill="#f34458" stroke="#7d1e2b" stroke-width="2" stroke-linejoin="round"/><ellipse cx="8.6" cy="7.8" rx="1.8" ry="1.1" transform="rotate(-28 8.6 7.8)" fill="#fff" opacity=".82"/></svg>`;
+    }
+    return html;
+  }
+
+  function hydrateFailAssets(stateName) {
+    const root = $("screen-fail");
+    if (!root) return;
+    root.querySelectorAll("img.fail-lazy").forEach((img) => {
+      if (img.dataset.state === stateName && !img.getAttribute("src") && img.dataset.src) {
+        img.setAttribute("src", img.dataset.src);
+      }
+    });
+  }
+
   function showFail(failData) {
-    $("fail-title").textContent = "红心耗尽";
-    $("fail-tip").textContent = failData.reason.tip;
-    $("fail-meta").textContent = `已解锁职业卡与历史星级完整保留。本局有效命中 ${failData.stats.validHits} 次 · 受伤 ${failData.stats.damageTaken} 次 · 挂卡回血 ${failData.stats.healsUsed} 次。`;
+    const cp = failData.hasCheckpoint
+      ? (failData.checkpoint || {
+          phase: engine?.checkpoint?.phase || 2,
+          bossIndex: engine?.checkpoint?.bossIndex || 1,
+          relay: !!engine?.relay,
+          flagNumber: engine?.relay ? ((engine?.checkpoint?.bossIndex || 1) + 1) : (engine?.checkpoint?.phase || 2),
+          restoreHearts: failData.maxHearts || engine?.maxHearts || 3,
+          stationName: activeJob?.name || "海风镇",
+        })
+      : null;
+
+    const failState = cp ? "checkpoint" : "postcard";
+    const screen = $("screen-fail");
+    screen.dataset.failState = failState;
+    hydrateFailAssets(failState);
+
+    $("fail-title").textContent = failData.title || "红心耗尽";
+    $("fail-tip").textContent = failData.reason?.tip || "留意来袭提示，找准时机跳跃或滑铲";
+    $("fail-stat-hits").textContent = String(failData.stats?.validHits ?? 0);
+    $("fail-stat-hurt").textContent = String(failData.stats?.damageTaken ?? 0);
+    $("fail-stat-heal").textContent = String(failData.stats?.healsUsed ?? 0);
+    $("fail-meta").setAttribute(
+      "aria-label",
+      `命中 ${failData.stats?.validHits ?? 0}，受伤 ${failData.stats?.damageTaken ?? 0}，回血 ${failData.stats?.healsUsed ?? 0}`
+    );
+
     const cpBtn = $("btn-fail-continue-cp");
-    if (failData.hasCheckpoint) {
-      cpBtn.textContent = engine.relay ? "从第二只继续（满 3 心）" : "从二阶段继续（满 3 心）";
+    if (cp) {
+      const flagNum = Math.max(1, Number(cp.flagNumber) || 2);
+      const heartCount = Math.max(1, Math.round(Number(cp.restoreHearts) || 3));
+      const label = cp.relay
+        ? `从第${formatChineseNum(flagNum)}只继续`
+        : `从${formatChineseNum(flagNum)}阶段继续`;
+      $("fail-flag-num").textContent = String(flagNum);
+      $("fail-cp-hearts").innerHTML = renderFailHeartsSVG(heartCount);
+      $("fail-cp-label").textContent = label;
+      cpBtn.setAttribute("aria-label", `${label}（恢复 ${heartCount} 心）`);
       cpBtn.classList.remove("hidden");
     } else {
       cpBtn.classList.add("hidden");
@@ -684,7 +739,10 @@
     if (engine.mode !== "running" && engine.mode !== "tutorial") return;
     const training = engine.mode === "tutorial";
     engine.pause();
-    $("btn-restart-cp").textContent = engine.relay ? "从第二只重新开始" : "从二阶段检查点重来";
+    const cpNum = engine.checkpoint ? (engine.relay ? engine.checkpoint.bossIndex + 1 : engine.checkpoint.phase) : 2;
+    $("btn-restart-cp").textContent = engine.relay
+      ? `从第${formatChineseNum(cpNum)}只重新开始`
+      : `从${formatChineseNum(cpNum)}阶段检查点重来`;
     $("btn-restart-cp").classList.toggle("hidden", !engine.checkpoint || training);
     $("pause-overlay").classList.remove("hidden");
     $("btn-resume").focus();
@@ -883,6 +941,15 @@
     $("btn-fail-continue-cp").addEventListener("click", () => { showScreen("screen-game"); engine.resize(true); engine.resumeFromCheckpoint(); });
     $("btn-fail-retry-full").addEventListener("click", () => { showScreen("screen-game"); engine.resize(true); engine.startFormalRun(activeJob, activeTier); });
     $("btn-fail-to-map").addEventListener("click", () => { renderMap(); showScreen("screen-map"); });
+    document.querySelectorAll("#screen-fail .fail-btn").forEach((btn) => {
+      const clearPress = () => btn.classList.remove("is-pressed");
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button === 0 && !btn.disabled && btn.getAttribute("aria-disabled") !== "true") {
+          btn.classList.add("is-pressed");
+        }
+      });
+      ["pointerup", "pointercancel", "pointerleave", "blur"].forEach((ev) => btn.addEventListener(ev, clearPress));
+    });
     $("btn-close-detail").addEventListener("click", closeDetailDrawer);
     $("detail-overlay").addEventListener("click", (e) => { if (e.target === $("detail-overlay")) closeDetailDrawer(); });
 
